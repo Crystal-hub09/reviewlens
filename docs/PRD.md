@@ -73,7 +73,7 @@ reviewlens/
 │  ├─ taxonomy.json        # 3 个场景的固定标签体系（分组、定义、正反例）
 │  └─ scenario.json        # 场景名、示例数据文件、默认字段映射
 ├─ data/
-│  ├─ demo/                # 3 份合成示例 CSV（≈80 条/份，含日期）+ 预计算 result JSON
+│  ├─ demo/                # 3 份合成示例 CSV（影视 66 / 电商 49 / APP 46 条，含日期）+ 预计算 result JSON
 │  ├─ golden_labels.csv    # 60 条人工标注（默认影视场景）
 │  └─ app.db               # 运行期生成，加入 .gitignore
 ├─ scripts/precompute_demo.py  # 生成 demo 预计算结果

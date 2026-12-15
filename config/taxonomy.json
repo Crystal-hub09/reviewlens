@@ -1,0 +1,139 @@
+{
+  "version": "2026-12-15",
+  "note": "固定枚举标签体系：每个场景独立，按组组织；标签含定义与正反例，供 Prompt 注入与口径统一。TOP N 只做展示截断，不重跑 LLM。",
+  "scenarios": {
+    "movie": {
+      "name": "影视短评",
+      "groups": [
+        {
+          "group": "剧情",
+          "tags": [
+            {"name": "故事逻辑", "definition": "故事是否自洽、情节是否合理", "positive_example": "剧情严丝合缝，伏笔都收回来了", "negative_example": "逻辑漏洞太多，根本圆不回来"},
+            {"name": "节奏", "definition": "叙事快慢与剪辑节奏", "positive_example": "节奏紧凑不拖沓", "negative_example": "中段太拖沓，差点睡着"},
+            {"name": "结局", "definition": "结尾处理与收束方式", "positive_example": "结局收得很漂亮", "negative_example": "结尾烂尾了"},
+            {"name": "改编还原", "definition": "改编作品对原著的还原程度", "positive_example": "很还原原著，名场面都在", "negative_example": "改编得面目全非"}
+          ]
+        },
+        {
+          "group": "表演",
+          "tags": [
+            {"name": "演员演技", "definition": "主演与配角的表演水平", "positive_example": "演技全程在线", "negative_example": "全程面瘫，像在念课文"},
+            {"name": "角色选角", "definition": "演员与角色的契合度、人物塑造", "positive_example": "选角太贴脸了", "negative_example": "选角和角色完全不搭"}
+          ]
+        },
+        {
+          "group": "制作",
+          "tags": [
+            {"name": "画面特效", "definition": "摄影、美术与特效水准", "positive_example": "画面质感很电影", "negative_example": "五毛特效一出场就出戏"},
+            {"name": "配乐音效", "definition": "配乐、音效与声音设计", "positive_example": "配乐一响情绪就上来了", "negative_example": "配乐吵得头疼"},
+            {"name": "服化道美术", "definition": "服装、化妆、道具与场景美术", "positive_example": "服化道很考究，细节耐看", "negative_example": "服化道廉价得像网大"},
+            {"name": "台词", "definition": "对白与旁白的质量", "positive_example": "台词写得很有味道", "negative_example": "台词太尴尬了"}
+          ]
+        },
+        {
+          "group": "体验",
+          "tags": [
+            {"name": "情绪共鸣", "definition": "是否打动观众、引发共情", "positive_example": "看哭了，后劲很大", "negative_example": "完全没共情，全程无感"},
+            {"name": "观影爽感", "definition": "娱乐性、燃点与整体观感", "positive_example": "看得太爽了，很过瘾", "negative_example": "全程无爽点，看一半想走"},
+            {"name": "氛围紧张", "definition": "悬疑、惊悚或压抑氛围的营造", "positive_example": "氛围感拉满，全程攥着扶手", "negative_example": "一点都不吓人，全靠音效"}
+          ]
+        },
+        {
+          "group": "其他",
+          "tags": [
+            {"name": "营销预期", "definition": "宣传、预告与正片的落差", "positive_example": "本来没期待，结果超出预期", "negative_example": "宣传片就是全部精华"},
+            {"name": "票价排片", "definition": "票价、场次与观影性价比", "positive_example": "票价不贵，看得很值", "negative_example": "排片太少了，场次还都是半夜"}
+          ]
+        }
+      ]
+    },
+    "ecommerce": {
+      "name": "电商商品评论",
+      "groups": [
+        {
+          "group": "商品",
+          "tags": [
+            {"name": "质量做工", "definition": "材质、做工与耐用度", "positive_example": "做工很扎实，接缝整齐", "negative_example": "线头一大堆，洗一次还掉色"},
+            {"name": "外观颜值", "definition": "颜色、外观与设计", "positive_example": "实物比图片还好看", "negative_example": "色差大得离谱"},
+            {"name": "尺寸规格", "definition": "尺码、大小、容量是否符合描述", "positive_example": "尺码很标准，按建议拍刚好", "negative_example": "比描述的小一圈"},
+            {"name": "功能性能", "definition": "核心功能与实际性能", "positive_example": "功能很全，操作也简单", "negative_example": "用了两次就坏了"},
+            {"name": "使用效果", "definition": "使用后的实际效果", "positive_example": "用了两周效果很明显", "negative_example": "用了半个月一点效果没有"}
+          ]
+        },
+        {
+          "group": "物流",
+          "tags": [
+            {"name": "发货速度", "definition": "下单到发货的时效", "positive_example": "当天拍当天出库", "negative_example": "三天了还没发货"},
+            {"name": "配送服务", "definition": "快递速度与配送态度", "positive_example": "次日就到，还帮忙搬上楼", "negative_example": "快递直接扔驿站，连电话都不打"},
+            {"name": "包装破损", "definition": "外包装是否完好、有无破损", "positive_example": "包装很严实，一点没磕碰", "negative_example": "盒子压得稀烂，东西都磕坏了"}
+          ]
+        },
+        {
+          "group": "价格",
+          "tags": [
+            {"name": "价格性价比", "definition": "价格与品质是否匹配", "positive_example": "这个价这个品质，性价比很高", "negative_example": "这个价完全不值"},
+            {"name": "优惠活动", "definition": "折扣、赠品与活动规则", "positive_example": "活动价很划算，还送小样", "negative_example": "优惠券根本用不了，全是套路"}
+          ]
+        },
+        {
+          "group": "服务",
+          "tags": [
+            {"name": "客服售后", "definition": "客服响应与售后处理", "positive_example": "客服回复快，问题一次解决", "negative_example": "客服全程机器人，转人工排半天"},
+            {"name": "退换货", "definition": "退换货流程与体验", "positive_example": "退货很爽快，上门取件", "negative_example": "退货各种推诿"},
+            {"name": "商家态度", "definition": "商家沟通态度与诚信", "positive_example": "商家很实在，二话不说补发", "negative_example": "商家态度极差，有问题就装死"}
+          ]
+        },
+        {
+          "group": "其他",
+          "tags": [
+            {"name": "商品包装", "definition": "商品本身的包装、说明与送礼体面度", "positive_example": "包装盒很有质感，送人拿得出手", "negative_example": "包装简陋，说明书都没有"}
+          ]
+        }
+      ]
+    },
+    "app": {
+      "name": "APP 用户反馈",
+      "groups": [
+        {
+          "group": "功能",
+          "tags": [
+            {"name": "功能缺失", "definition": "缺少用户需要的关键功能", "positive_example": "想要的搜索终于加上了", "negative_example": "连搜索功能都没有"},
+            {"name": "操作交互", "definition": "操作路径与交互易用性", "positive_example": "操作很顺手，手势返回终于做了", "negative_example": "入口藏得太深，找半天"},
+            {"name": "稳定性闪退", "definition": "崩溃、闪退与报错", "positive_example": "用了一个月没闪退过", "negative_example": "更新完打开就闪退"},
+            {"name": "性能卡顿", "definition": "加载速度与流畅度", "positive_example": "流畅多了，切换页面不卡了", "negative_example": "点一下转圈三秒"}
+          ]
+        },
+        {
+          "group": "内容",
+          "tags": [
+            {"name": "内容质量", "definition": "内容是否优质、有用", "positive_example": "内容干货很多", "negative_example": "全是标题党，点进去很空洞"},
+            {"name": "内容更新", "definition": "更新频率与内容数量", "positive_example": "每天都更新，热点跟得上", "negative_example": "半年没更新了"},
+            {"name": "广告体验", "definition": "广告数量与展示方式", "positive_example": "广告很少，体验清爽", "negative_example": "开屏广告关不掉，摇一摇就跳转"}
+          ]
+        },
+        {
+          "group": "账号与付费",
+          "tags": [
+            {"name": "登录注册", "definition": "注册登录与账号安全", "positive_example": "支持一键登录，很方便", "negative_example": "验证码永远收不到"},
+            {"name": "会员付费", "definition": "会员权益与定价", "positive_example": "会员权益实用，价格能接受", "negative_example": "会员权益一缩再缩，价格倒涨了"},
+            {"name": "扣费退款", "definition": "自动续费、扣款与退款", "positive_example": "误扣的费用当天就退了", "negative_example": "莫名其妙被自动续费扣款"}
+          ]
+        },
+        {
+          "group": "服务",
+          "tags": [
+            {"name": "客服反馈", "definition": "客服响应与问题处理效率", "positive_example": "客服处理及时，两天就修了 bug", "negative_example": "反馈三次没人理"},
+            {"name": "隐私权限", "definition": "权限索取与隐私保护", "positive_example": "权限要得很克制", "negative_example": "不给通讯录权限就不让用"}
+          ]
+        },
+        {
+          "group": "其他",
+          "tags": [
+            {"name": "界面设计", "definition": "界面美观、信息层级与视觉", "positive_example": "界面清爽，一目了然", "negative_example": "满屏小红点和弹窗，太乱了"},
+            {"name": "版本更新", "definition": "更新后的变化与兼容性", "positive_example": "新版本改掉了好几个老问题", "negative_example": "更新后反而更难用"}
+          ]
+        }
+      ]
+    }
+  }
+}
