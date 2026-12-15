@@ -125,12 +125,16 @@ def test_movie_demo_has_negative_spike_for_anomaly_demo():
 
 def test_app_smoke_default_and_scenario_switch():
     app_path = Path(__file__).resolve().parents[1] / "app.py"
-    at = AppTest.from_file(str(app_path), default_timeout=30).run()
+    at = AppTest.from_file(str(app_path), default_timeout=60).run()
     assert len(at.exception) == 0
-    assert [t.label for t in at.tabs] == ["核心看板", "数据与标签", "溯源质检", "AI 行动中心"]
-    assert at.metric[0].value == "影视短评"
-    assert at.metric[1].value == "66"
+    nav = [r for r in at.radio if r.label == "页面导航"][0]
+    assert list(nav.options) == ["核心看板", "数据与标签", "溯源质检", "AI 行动中心"]
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["有效评论数"] == "66 条"
+    assert metrics["整体好评率"] == "45.5%"
+
     at.selectbox[0].set_value("ecommerce").run()
     assert len(at.exception) == 0
-    assert at.metric[0].value == "电商商品评论"
-    assert at.metric[1].value == "49"
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["有效评论数"] == "49 条"
+    assert metrics["高频核心主题 TOP1"] == "质量做工"

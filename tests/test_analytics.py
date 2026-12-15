@@ -1,0 +1,204 @@
+"""Day 3 单测：指标口径（KPI/主题/环比/异常/优先级分/提效）与页面主链路交互。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from analytics import analyze, format_seconds, load_demo_result
+from cleaning import clean_reviews, load_demo_reviews
+
+DEMO_MAPPING = {"content": "content", "date": "date", "rating": "rating", "likes": "likes", "review_id": "review_id"}
+
+
+def _movie_analysis(mode="three", top_n=10):
+    return analyze(load_demo_result("movie"), sentiment_mode=mode, top_n=top_n)
+
+
+def test_sentiment_rates_three_and_two_class():
+    three = _movie_analysis("three")
+    k = three["kpis"]
+    assert k["n_valid"] == 66
+    assert k["positive"] + k["neutral"] + k["negative"] == 66
+    assert k["good_rate"] == round(k["positive"] / 66 * 100, 1)
+    assert three["sentiment"]["labels"] == ["正向", "中性", "负向"]
+
+    two = _movie_analysis("two")
+    k2 = two["kpis"]
+    assert k2["good_count"] == k2["positive"] + k2["neutral"]
+    assert k2["good_rate"] == round((k2["positive"] + k2["neutral"]) / 66 * 100, 1)
+    assert two["sentiment"]["labels"] == ["好评", "差评"]
+    assert two["sentiment"]["counts"][0] + two["sentiment"]["counts"][1] == 66
+
+
+def test_theme_counts_are_distinct_reviews_and_top_n_is_truncation_only():
+    a10 = _movie_analysis("three", top_n=10)
+    a5 = _movie_analysis("three", top_n=5)
+    assert len(a10["themes"]) == len(a5["themes"])
+    assert len(a10["themes_top"]) == 10
+    assert len(a5["themes_top"]) == 5
+    # 提及数按去重评论计数，且不超过有效评论数
+    payload = load_demo_result("movie")
+    for theme in a10["themes"]:
+        assert theme["mentions"] == len(set(theme["mentions_ids"]))
+        assert theme["mentions"] <= 66
+        assert theme["positive"] + theme["neutral"] + theme["negative"] == theme["mentions"]
+    # 排序：提及数降序
+    mentions = [t["mentions"] for t in a10["themes_top"]]
+    assert mentions == sorted(mentions, reverse=True)
+    # 痛点排序：负面条数降序
+    negs = [t["negative"] for t in a10["pains_top"]]
+    assert negs == sorted(negs, reverse=True)
+    # 一致性：提及数之和 = 方面记录数（无重复标签）
+    assert sum(t["mentions"] for t in a10["themes"]) == len(payload["aspects"])
+
+
+def test_priority_score_formula():
+    payload = load_demo_result("movie")
+    a = _movie_analysis()
+    weights = {"high": 100, "medium": 50, "low": 10}
+    for theme in a["themes"]:
+        neg_urg = [x["urgency"] for x in payload["aspects"] if x["aspect"] == theme["topic"] and x["sentiment"] == "negative"]
+        weight = max((weights[u] for u in neg_urg), default=0)
+        expected = round(weight + min(theme["negative"], 10) * 4 + (theme["negative"] / theme["mentions"]) * 20)
+        assert theme["priority_score"] == expected
+    # 任务按优先级分降序
+    from insights import build_tasks
+
+    tasks = build_tasks(a, payload)
+    scores = [t["priority_score"] for t in tasks]
+    assert scores == sorted(scores, reverse=True)
+    assert all(t["priority"] in {"P0", "P1", "P2"} for t in tasks)
+
+
+def test_anomaly_detection_flags_movie_spike_days():
+    a = _movie_analysis()
+    dates = [x["date"] for x in a["trend"]["anomalies"]]
+    assert "2026-12-03" in dates
+    for x in a["trend"]["anomalies"]:
+        assert x["z"] >= 2 and x["rise_pp"] >= 10 and x["total"] >= 5
+    flagged = [d["date"] for d in a["trend"]["days"] if d["is_anomaly"]]
+    assert flagged == dates
+    # 电商示例没有显著异常
+    ecom = analyze(load_demo_result("ecommerce"))
+    assert ecom["trend"]["anomalies"] == []
+    assert "未检测到显著异常" in ecom["trend"]["anomaly_note"]
+
+
+def test_anomaly_skipped_when_span_too_short():
+    payload = {
+        "meta": {"scenario": "movie", "n_raw": 4},
+        "reviews": [
+            {"review_id": f"R{i}", "content": "x", "date": d, "overall_sentiment": s, "confidence": 0.5}
+            for i, (d, s) in enumerate(
+                [("2026-12-01", "negative"), ("2026-12-01", "positive"), ("2026-12-02", "negative"), ("2026-12-03", "positive")]
+            )
+        ],
+        "aspects": [],
+        "failed": [],
+    }
+    a = analyze(payload)
+    assert a["trend"]["anomalies"] == []
+    assert "不足 14 天" in a["trend"]["anomaly_note"]
+
+
+def test_qoq_requires_thirty_per_half():
+    movie = _movie_analysis()
+    assert movie["qoq"]["available"] is True
+    assert movie["qoq"]["n_before"] == 33 and movie["qoq"]["n_after"] == 33
+    for key in ("ecommerce", "app"):
+        a = analyze(load_demo_result(key))
+        assert a["qoq"]["available"] is False
+        assert "不足" in a["qoq"]["reason"] or "需" in a["qoq"]["reason"]
+
+
+def test_efficiency_uses_thirty_seconds_per_review():
+    a = _movie_analysis()
+    eff = a["kpis"]["efficiency"]
+    assert eff["n"] == 66
+    assert eff["manual_seconds"] == 66 * 30
+    assert eff["actual_seconds"] >= 0.01
+    assert eff["multiple"] == round(eff["manual_seconds"] / eff["actual_seconds"], 1)
+    assert format_seconds(1980) == "33 分 0 秒"
+    assert format_seconds(1.06) == "1.06 秒"
+
+
+def test_analyze_handles_empty_payload_gracefully():
+    a = analyze({"meta": {"scenario": "movie"}, "reviews": [], "aspects": [], "failed": []})
+    assert a["kpis"]["n_valid"] == 0
+    assert a["kpis"]["good_rate"] == 0.0
+    assert a["kpis"]["top_theme"] is None and a["kpis"]["top_pain"] is None
+    assert a["trend"]["available"] is False
+    assert a["qoq"]["available"] is False
+
+
+def test_missing_dates_hides_trend_but_keeps_other_metrics():
+    payload = load_demo_result("movie")
+    for r in payload["reviews"]:
+        r["date"] = ""
+    a = analyze(payload)
+    assert a["trend"]["available"] is False
+    assert "时间" in a["trend"]["reason"]
+    assert a["qoq"]["available"] is False
+    assert a["kpis"]["n_valid"] == 66
+
+
+# ---------------------------------------------------------------------------
+# 页面主链路（AppTest，无网络、无 Key → 规则模式）
+# ---------------------------------------------------------------------------
+def _app():
+    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    return AppTest.from_file(str(app_path), default_timeout=90).run()
+
+
+def test_app_dashboard_has_four_charts_and_drilldown():
+    at = _app()
+    assert len(at.exception) == 0
+    assert len(at.get("plotly_chart")) == 4
+    assert any("故事逻辑" in s.value for s in at.selectbox)  # 下钻主题
+    assert any("异常预警" in w.value for w in at.warning)
+
+
+def test_app_navigation_all_pages_render():
+    at = _app()
+    for page in ("数据与标签", "溯源质检", "AI 行动中心", "核心看板"):
+        # 每次重新获取控件引用：AppTest 的旧节点引用在页面切换后可能指向已清理的控件状态
+        [r for r in at.radio if r.label == "页面导航"][0].set_value(page).run()
+        assert len(at.exception) == 0, f"{page} 渲染异常"
+
+
+def test_app_run_analysis_from_data_tab_jumps_to_dashboard():
+    at = _app()
+    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据与标签").run()
+    [b for b in at.button if b.label == "开始分析"][0].click().run()
+    assert len(at.exception) == 0
+    assert [r for r in at.radio if r.label == "页面导航"][0].value == "核心看板"
+    assert any("规则降级" in w.value for w in at.warning)
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["有效评论数"] == "66 条"
+
+
+def test_app_param_switches_take_effect_without_llm():
+    at = _app()
+    [r for r in at.radio if r.label == "情感分类粒度"][0].set_value("二分类（好评 / 差评）").run()
+    assert len(at.exception) == 0
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["整体好评率"] == "74.2%"  # (30+19)/66
+
+    [s for s in at.selectbox if s.label == "主题展示数量"][0].set_value("5").run()
+    assert len(at.exception) == 0
+    titles = [m.value for m in at.markdown if "主题提及量排行" in m.value]
+    assert any("TOP 5" in t for t in titles)
+
+
+def test_app_weekly_report_and_markdown_export_work():
+    at = _app()
+    [r for r in at.radio if r.label == "页面导航"][0].set_value("AI 行动中心").run()
+    [b for b in at.button if b.label == "一键生成口碑周报"][0].click().run()
+    assert len(at.exception) == 0
+    assert any("整体口碑概况" in m.value for m in at.markdown)
+    labels = [d.label for d in at.get("download_button")]
+    assert "下载完整 Markdown 报告" in labels
