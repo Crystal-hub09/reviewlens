@@ -1,0 +1,7 @@
+streamlit>=1.37
+pandas>=2.2
+plotly>=5.22
+pydantic>=2.7
+openai>=1.40
+python-dotenv>=1.0
+pytest>=8.0
