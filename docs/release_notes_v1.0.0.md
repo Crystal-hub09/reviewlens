@@ -2,9 +2,9 @@
 
 > AI 用户口碑评论洞察工作台 —— 每条结论都能追到原文，每一步 AI 输出都能被校验。
 
-发布日期：2026-12-15 ｜ 许可：MIT ｜ 演示视频：[docs/video/reviewlens-demo.mp4](video/reviewlens-demo.mp4)（约 85 秒，带中文字幕）
+发布日期：2026-12-15 ｜ 许可：MIT ｜ 演示视频：[docs/video/reviewlens-demo.mp4](https://github.com/Crystal-hub09/reviewlens/blob/main/docs/video/reviewlens-demo.mp4)（约 85 秒，带中文字幕）
 
-![首屏看板](images/01-dashboard.png)
+![首屏看板](https://raw.githubusercontent.com/Crystal-hub09/reviewlens/main/docs/images/01-dashboard.png)
 
 ## 这个版本能做什么
 
@@ -30,7 +30,7 @@
 | 主题命中率 | **97.1%** | 人工主题被 AI 覆盖比例 |
 | 抽取失败跳过 | 0 条 | — |
 
-> 以上为**规则降级引擎（不调用大模型）的下限表现**，可通过 `python scripts/eval_report.py` 复现，详见 [eval_report.md](eval_report.md)。
+> 以上为**规则降级引擎（不调用大模型）的下限表现**，可通过 `python scripts/eval_report.py` 复现，详见 [eval_report.md](https://github.com/Crystal-hub09/reviewlens/blob/main/docs/eval_report.md)。
 > 配置 `LLM_API_KEY` 后执行 `python scripts/precompute_demo.py --scenario movie --force && python scripts/eval_report.py` 可用大模型结果刷新评测数字。
 
 ## 快速开始
@@ -53,4 +53,4 @@ Python 3.11+；本机验证环境：Python 3.13 / streamlit 1.68.0 / pandas 3.1.
 
 ## 致谢与参考
 
-选题阶段调研了 GitHub 同类项目（mivlabs/review-insight-ai、mertcaralan/ai-review-analysis-pipeline、JiMeng888/hotel-opinion-analysis、shaosoyuan/app-review-insights、liangdabiao/easy-amazon-voc、siqi0719/review-analysis-agent 等），仅借鉴思路，未复制代码；对比见 [README](../README.md#与开源项目的区别)。
+选题阶段调研了 GitHub 同类项目（mivlabs/review-insight-ai、mertcaralan/ai-review-analysis-pipeline、JiMeng888/hotel-opinion-analysis、shaosoyuan/app-review-insights、liangdabiao/easy-amazon-voc、siqi0719/review-analysis-agent 等），仅借鉴思路，未复制代码；对比见 [README](https://github.com/Crystal-hub09/reviewlens#与开源项目的区别)。
