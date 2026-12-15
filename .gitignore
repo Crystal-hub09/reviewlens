@@ -24,3 +24,7 @@ Thumbs.db
 
 # Misc
 *.log
+
+# Generated asset scratch
+docs/video/_raw/
+docs/images/_*.png

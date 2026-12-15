@@ -76,9 +76,16 @@ reviewlens/
 │  ├─ demo/                # 3 份合成示例 CSV（影视 66 / 电商 49 / APP 46 条，含日期）+ 预计算 result JSON
 │  ├─ golden_labels.csv    # 60 条人工标注（默认影视场景）
 │  └─ app.db               # 运行期生成，加入 .gitignore
-├─ scripts/precompute_demo.py  # 生成 demo 预计算结果
-├─ tests/                  # pytest ≥ 8 条
-├─ docs/                   # PRD、架构图、截图、GIF
+├─ scripts/
+│  ├─ gen_demo_data.py     # 可复现生成 3 套合成示例数据
+│  ├─ precompute_demo.py   # 生成 demo 预计算结果
+│  ├─ eval_report.py       # 生成 docs/eval_report.md
+│  └─ capture_assets.py    # Playwright + 本机 Edge 自动截图 / 录制 60–90 秒演示视频（仅素材生成用）
+├─ tests/                  # 61 个 pytest 用例（离线）
+├─ docs/
+│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md
+│  ├─ images/              # 14 张界面静帧 + 全页长图（1440×900）
+│  └─ video/               # reviewlens-demo.mp4（约 85s，中文字幕）、reviewlens-preview.gif、timings.json
 ├─ requirements.txt / .env.example / .gitignore / LICENSE / README.md
 └─ .github/workflows/ci.yml
 ```

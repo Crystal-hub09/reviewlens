@@ -8,8 +8,14 @@
 [![Tests](https://img.shields.io/badge/tests-61%20passed-brightgreen.svg)](#测试与评测)
 [![Status](https://img.shields.io/badge/status-v1.0-blue.svg)](#开发进度)
 
-> 在线体验链接 / 60–90 秒演示视频 / 首屏截图：**待补充**（部署与录制步骤见下方「部署与演示」）。
-> 当前仓库处于 v1.0 功能完成状态：4 个功能区、批量抽取管线、评测、行动中心与 61 个 pytest 均已跑通；未配置 API Key 时可全流程规则降级演示。
+> 🎬 **演示视频（约 85 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)
+> ｜ 在线体验链接：推送 GitHub 并部署到 Streamlit Cloud 后回填（步骤见「部署与演示」）。
+>
+> ![首屏看板](docs/images/01-dashboard.png)
+>
+> ![首屏滚动预览 GIF](docs/video/reviewlens-preview.gif)
+>
+> 当前仓库处于 v1.0 功能完成状态（已打本地 tag `v1.0.0`）：4 个功能区、批量抽取管线、评测、行动中心与 61 个 pytest 均已跑通；未配置 API Key 时全流程规则降级演示，并如实标注。
 
 ## 这是什么
 
@@ -28,6 +34,23 @@
 - **不编数字**：所有统计由 pandas 确定性计算；LLM 只做逐条抽取和基于给定数据的文案生成；周报/话术生成后做**数字核验**，出现输入之外的数字自动重试并回退规则模板。
 - **不黑屏**：默认示例数据带预计算结果秒开；没有 API Key 自动切换规则降级模式，并在页面明确标注「规则降级，非大模型结果」。
 - **敢公开误差**：附带人工标注评测集 `data/golden_labels.csv`、可复现的评测报告 `docs/eval_report.md`，以及页面上的现场抽标。
+
+## 界面截图
+
+截图与演示视频全部由 `scripts/capture_assets.py` 驱动真实浏览器点击生成（可一条命令重录）。
+
+| 核心看板：四张交互图 + 环比 / 异常预警 | 主题下钻：摘要 → 原评 → 单条证据卡 |
+|---|---|
+| ![看板图表](docs/images/02-dashboard-charts.png) | ![原文下钻](docs/images/04-drilldown.png) |
+| **数据与标签**：上传、字段映射、清洗报告 | **固定标签体系**：43 个标签含定义与正反例 |
+| ![数据导入](docs/images/05-data-import.png) | ![标签体系](docs/images/07-taxonomy.png) |
+| **溯源质检**：一致率卡 + 混淆矩阵 + 抽检样例 | **现场抽标**：随机 20 条，选人工情感实时算一致率 |
+| ![质量校验](docs/images/09-confusion-sample.png) | ![现场抽标](docs/images/10-live-label.png) |
+| **AI 行动中心**：一键生成口碑周报 | **痛点话术 + 完整 Markdown 报告导出** |
+| ![口碑周报](docs/images/12-weekly-report.png) | ![话术与报告](docs/images/14-report-preview.png) |
+
+> 截图环境：本机未配置 LLM Key，页面按**规则降级模式**运行并如实标注；配置 Key 后同一套界面与流程展示大模型结果。
+> 更多静帧见 `docs/images/`（`01-dashboard`、`03-dashboard-full`、`06-clean-report`、`08-quality-eval`、`11-actions-top`、`13-action-copy`）。
 
 ## 功能清单
 
@@ -75,7 +98,7 @@ flowchart LR
 | `evaluation.py` | 人工评测集评测、混淆矩阵、现场抽标计算 |
 | `insights.py` | 主题摘要、周报、任务清单、痛点文案（LLM + 规则模板兜底 + 数字核验） |
 | `export.py` | CSV（UTF-8-SIG）与完整 Markdown 报告 |
-| `scripts/` | `gen_demo_data.py` 生成示例数据；`precompute_demo.py` 生成预计算结果；`eval_report.py` 生成评测报告 |
+| `scripts/` | `gen_demo_data.py` 生成示例数据；`precompute_demo.py` 生成预计算结果；`eval_report.py` 生成评测报告；`capture_assets.py` 自动生成截图与演示视频（仅素材生成用，运行项目不需要 playwright） |
 
 ## 关键设计
 
@@ -234,13 +257,53 @@ LLM_MODEL = "deepseek-chat"
 
 4. 不填 Secrets 也能打开：页面会以预计算示例 + 规则降级模式完整演示。
 
-### 部署与演示（待办清单）
+### 演示素材（已生成，可重录）
 
-- [ ] 推送到 GitHub 后在仓库 About 填写简介与 Topics：`streamlit`, `llm`, `prompt-engineering`, `sentiment-analysis`, `aspect-based-sentiment`, `data-analysis`, `ai-application`, `python`
+- 演示视频：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)（约 85 秒，1280×720，H.264，底部中文字幕条，`timings.json` 记录时长）；预览 GIF：[docs/video/reviewlens-preview.gif](docs/video/reviewlens-preview.gif)（首屏滚动 6 秒，约 1 MB）。
+- 静帧截图：`docs/images/01-dashboard.png` ~ `14-report-preview.png`（1440×900，`03-dashboard-full.png` 为全页长图）。
+- 一键重录（需要本机有 Edge；先启动服务，再执行）：
+
+```bash
+python -m streamlit run app.py --server.headless true --server.port 8512
+pip install playwright imageio-ffmpeg -i https://mirrors.cloud.tencent.com/pypi/simple
+python scripts/capture_assets.py --url http://localhost:8512 --mode all   # shots / video / all
+```
+
+脚本会真实点击导航、切换场景预设、点击「开始分析」、展开混淆矩阵与现场抽标、生成周报与客服话术，并对场景切换做「结果指标校验 + 重试」，保证视频里的数字与页面一致。
+
+### 首次推送到 GitHub（需你登录账号）
+
+> 本机当前没有 GitHub 登录凭据（`github.com` 主站不可达、无 `gh` CLI、凭据管理器无账号），因此推送、在线部署与 GitHub Actions 首次运行需要你在自己登录的终端里完成。
+> 当前提交作者取自 `~/.gitconfig`（`magic-flow`），如需提交归到你的 GitHub 账号，先改为自己的名字与邮箱。
+
+```bash
+cd D:\WorkBuddy\reviewlens
+git config user.name "你的名字"
+git config user.email "你的 GitHub 邮箱"
+# 1) 在 GitHub 网页新建空仓库 reviewlens（不要勾选 README / .gitignore / License）
+git remote add origin https://github.com/<你的用户名>/reviewlens.git
+git push -u origin main --tags          # 含本地 tag v1.0.0
+# 2) 在仓库 About 填写简介与 Topics（见下一节）
+# 3) 在 Actions 页确认 CI 变绿；在 Releases 用 docs/release_notes_v1.0.0.md 创建 v1.0.0 Release
+```
+
+若希望前 5 次提交也改为你的作者信息（仓库尚未推送，可安全重写）：
+
+```bash
+git rebase --root --exec "git commit --amend --no-edit --reset-author"
+git tag -fa v1.0.0 -m "ReviewLens v1.0.0（AI 口碑评论洞察工作台）"
+git push -u origin main --tags --force
+```
+
+### 部署与演示（状态清单）
+
+- [x] 60–85 秒演示视频（带中文字幕）：`docs/video/reviewlens-demo.mp4`（84.8 秒）
+- [x] 首屏截图、全页长图与预览 GIF 入 `docs/images/`、`docs/video/`
+- [x] README 内嵌截图与视频入口；Release Notes 草稿 `docs/release_notes_v1.0.0.md`
+- [x] 本地已打 tag `v1.0.0`（推送后生效）
+- [ ] 推送 GitHub，并在仓库 About 填写简介与 Topics：`streamlit`, `llm`, `prompt-engineering`, `sentiment-analysis`, `aspect-based-sentiment`, `data-analysis`, `ai-application`, `python`
 - [ ] Streamlit Cloud 部署并回填在线体验链接到本 README 顶部
-- [ ] 录制 60–90 秒演示视频（建议顺序：首屏看板 → 切换场景/参数 → 上传或重跑显示进度 → 下钻原文 → 混淆矩阵与现场抽标 → 一键生成周报/话术 → 下载报告）
-- [ ] 截图 / GIF 放入 `docs/images/`
-- [ ] 推送后确认 GitHub Actions CI 变绿；打 tag `v1.0.0` 并创建 Release
+- [ ] 推送后确认 GitHub Actions CI 变绿（`.github/workflows/ci.yml`：安装依赖 + `pytest`）
 
 ## 目录结构
 
@@ -269,10 +332,14 @@ reviewlens/
 ├─ scripts/
 │  ├─ gen_demo_data.py       # 可复现生成 3 套合成示例数据
 │  ├─ precompute_demo.py     # 生成预计算结果（有 Key 走 LLM，无 Key 走规则）
-│  └─ eval_report.py         # 生成 docs/eval_report.md
+│  ├─ eval_report.py         # 生成 docs/eval_report.md
+│  └─ capture_assets.py      # 用 Playwright + 本机 Edge 自动生成截图与演示视频
 ├─ docs/
 │  ├─ PRD.md                 # 产品需求、口径、Prompt 设计、排期（唯一口径来源）
-│  └─ eval_report.md         # 可复现评测报告
+│  ├─ eval_report.md         # 可复现评测报告
+│  ├─ release_notes_v1.0.0.md # v1.0.0 Release Notes 草稿
+│  ├─ images/                # 14 张界面截图（1440×900）+ 全页长图
+│  └─ video/                 # reviewlens-demo.mp4（84.8s，H.264）、reviewlens-preview.gif、timings.json
 ├─ tests/                    # 61 个 pytest 用例（离线）
 ├─ .github/workflows/ci.yml  # GitHub Actions：安装依赖 + pytest
 ├─ .streamlit/config.toml    # 基础主题配置
@@ -286,7 +353,8 @@ reviewlens/
 - [x] **Day 3** 核心看板（KPI / 环比 / 异常预警 / 四图 / 观点摘要 / 原文下钻 / 参数切换）
 - [x] **Day 4** 溯源质检（60 条评测集 / 混淆矩阵 / 现场抽标 / CSV 导出）与 AI 行动中心（周报 / 任务 / 话术 / 报告导出）
 - [x] **Day 5** 61 个 pytest（含页面主链路）+ 评测报告脚本 + README 定稿 + CI 配置
-- [ ] 待办：在线 Demo 部署链接、60–90 秒演示视频、首屏截图/GIF、推送后确认 CI 绿并打 tag `v1.0.0`
+- [x] **素材** 自动截图 14 张 + 84.8 秒带字幕演示视频 + 预览 GIF + Release Notes 草稿；本地 tag `v1.0.0`
+- [ ] 待办（需 GitHub / Streamlit 账号）：推送 GitHub、About/Topics、Streamlit Cloud 在线链接、确认远端 CI 绿并发布 v1.0.0 Release
 
 ## 路线图（暂不做 / Backlog）
 
