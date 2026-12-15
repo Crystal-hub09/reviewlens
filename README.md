@@ -9,13 +9,13 @@
 [![Status](https://img.shields.io/badge/status-v1.0-blue.svg)](#开发进度)
 
 > 🎬 **演示视频（约 85 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)
-> ｜ 在线体验链接：推送 GitHub 并部署到 Streamlit Cloud 后回填（步骤见「部署与演示」）。
+> ｜ 在线体验：[reviewlens.streamlit.app](https://reviewlens-xne7vpyvtgin4oklg5agse.streamlit.app/)（Streamlit Cloud；当前未配 LLM Key，以示例数据 + 规则降级模式演示）
 >
 > ![首屏看板](docs/images/01-dashboard.png)
 >
 > ![首屏滚动预览 GIF](docs/video/reviewlens-preview.gif)
 >
-> 当前仓库处于 v1.0 功能完成状态（已打本地 tag `v1.0.0`）：4 个功能区、批量抽取管线、评测、行动中心与 61 个 pytest 均已跑通；未配置 API Key 时全流程规则降级演示，并如实标注。
+> 当前处于 v1.0 已发布状态（tag / Release `v1.0.0`，在线体验已上线）：4 个功能区、批量抽取管线、评测、行动中心与 61 个 pytest 均已跑通；未配置 API Key 时全流程规则降级演示，并如实标注。
 
 ## 这是什么
 
@@ -301,9 +301,10 @@ git push -u origin main --tags --force
 - [x] 首屏截图、全页长图与预览 GIF 入 `docs/images/`、`docs/video/`
 - [x] README 内嵌截图与视频入口；Release Notes 草稿 `docs/release_notes_v1.0.0.md`
 - [x] 本地已打 tag `v1.0.0`（推送后生效）
-- [ ] 推送 GitHub，并在仓库 About 填写简介与 Topics：`streamlit`, `llm`, `prompt-engineering`, `sentiment-analysis`, `aspect-based-sentiment`, `data-analysis`, `ai-application`, `python`
-- [ ] Streamlit Cloud 部署并回填在线体验链接到本 README 顶部
-- [ ] 推送后确认 GitHub Actions CI 变绿（`.github/workflows/ci.yml`：安装依赖 + `pytest`）
+- [x] 推送 GitHub，并在仓库 About 填写简介与 Topics：`streamlit`, `llm`, `prompt-engineering`, `sentiment-analysis`, `aspect-based-sentiment`, `data-analysis`, `ai-application`, `python` 等
+- [x] Streamlit Cloud 部署并回填在线体验链接到本 README 顶部：https://reviewlens-xne7vpyvtgin4oklg5agse.streamlit.app/
+- [x] GitHub Actions CI 通过（`.github/workflows/ci.yml`：安装依赖 + `pytest`）
+- [x] Release v1.0.0 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.0.0
 
 ## 目录结构
 
@@ -354,7 +355,7 @@ reviewlens/
 - [x] **Day 4** 溯源质检（60 条评测集 / 混淆矩阵 / 现场抽标 / CSV 导出）与 AI 行动中心（周报 / 任务 / 话术 / 报告导出）
 - [x] **Day 5** 61 个 pytest（含页面主链路）+ 评测报告脚本 + README 定稿 + CI 配置
 - [x] **素材** 自动截图 14 张 + 84.8 秒带字幕演示视频 + 预览 GIF + Release Notes 草稿；本地 tag `v1.0.0`
-- [ ] 待办（需 GitHub / Streamlit 账号）：推送 GitHub、About/Topics、Streamlit Cloud 在线链接、确认远端 CI 绿并发布 v1.0.0 Release
+- [x] 发布：推送 GitHub（CI 通过）、About/Topics、Release v1.0.0、Streamlit Cloud 在线体验上线
 
 ## 路线图（暂不做 / Backlog）
 
