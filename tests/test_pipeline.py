@@ -305,8 +305,11 @@ def test_run_analysis_all_fail_does_not_crash(tmp_path):
     df = _make_df(1)
     client = FakeClient(lambda batch, n: LLMError("服务不可用"))
     payload = run_analysis(df, "movie", client=client, storage=storage)
-    assert payload["meta"]["n_valid"] == 0 and payload["meta"]["n_skipped"] == 1
-    assert payload["reviews"] == [] and payload["aspects"] == []
+    # 全部评论调用失败 → 整体切换规则引擎兜底，页面不空
+    meta = payload["meta"]
+    assert meta["fallback_from"] == "llm" and meta["llm_failure_count"] == 1
+    assert meta["mode"] == "rule" and meta["n_valid"] == 1 and meta["n_skipped"] == 0
+    assert payload["failed"] == [] and len(payload["reviews"]) == 1
     # 失败结果不写缓存
     key = cache_key("fake-llm", "v1.0", df.iloc[0]["content"])
     assert storage.cache_get(key) is None
@@ -330,3 +333,16 @@ def test_storage_falls_back_to_memory_when_path_unusable(tmp_path):
     assert storage.recent_runs("movie")[0]["run_id"] == "r1"
     storage.set_task("r1", "节奏", "doing")
     assert storage.get_tasks("r1") == {"节奏": "doing"}
+
+
+def test_run_analysis_total_llm_failure_falls_back_to_rule(tmp_path):
+    storage = Storage(db_path=tmp_path / "app.db")
+    df = _make_df(2)
+    client = FakeClient(lambda batch, n: LLMError("401 无效 Key"))
+    payload = run_analysis(df, "movie", client=client, storage=storage)
+    meta = payload["meta"]
+    assert meta["mode"] == "rule" and meta["model"] == "rule-engine"
+    assert meta.get("fallback_from") == "llm" and meta["llm_failure_count"] == 2
+    assert meta["n_valid"] == 2 and meta["n_skipped"] == 0
+    assert payload["failed"] == [] and len(payload["reviews"]) == 2
+    assert [len(c) for c in client.calls] == [2, 1, 1]  # 整批 + 两次单条重试

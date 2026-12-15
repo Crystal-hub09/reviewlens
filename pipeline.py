@@ -265,9 +265,27 @@ def run_analysis(
             accept(row, norm, key)
             progress_cb(done, total, len(failed), "单条重试成功")
 
+    # 4) LLM 全部失败（Key 无效 / 断网等）→ 整体切换规则引擎兜底，保证页面仍有结果
+    fallback_from_llm = False
+    llm_failure_count = 0
+    if mode == "llm" and total > 0 and not reviews_out and len(failed) == total:
+        fallback_from_llm = True
+        llm_failure_count = len(failed)
+        mode = "rule"
+        model = "rule-engine"
+        failed = []
+        rows = list(clean_df.itertuples(index=False))
+        for i, row in enumerate(rows, start=1):
+            norm = analyze_review_rule(
+                str(row.review_id), str(row.content), _num(row.rating), scenario_key
+            )
+            accept(row, norm, None)
+            if i % 10 == 0 or i == total:
+                progress_cb(i, total, 0, "LLM 不可用，已切换规则降级")
+
     duration_s = round(max(0.0, time.perf_counter() - t0), 2)
     usage_after = client.usage.as_dict() if hasattr(client, "usage") else usage_before
-    usage = _usage_delta(usage_before, usage_after) if mode == "llm" else Usage().as_dict()
+    usage = _usage_delta(usage_before, usage_after) if (mode == "llm" or fallback_from_llm) else Usage().as_dict()
 
     meta = {
         "run_id": run_id,
@@ -286,6 +304,9 @@ def run_analysis(
         "params": params,
         "usage": usage,
     }
+    if fallback_from_llm:
+        meta["fallback_from"] = "llm"
+        meta["llm_failure_count"] = llm_failure_count
     payload = {
         "meta": meta,
         "reviews": reviews_out,

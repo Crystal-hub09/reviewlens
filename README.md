@@ -3,47 +3,199 @@
 > AI 用户口碑评论洞察工作台 —— 每条结论都能追到原文，每一步 AI 输出都能被校验。
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.37%2B-FF4B4B.svg)](https://streamlit.io/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B.svg)](https://streamlit.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-v0.1%20in%20progress-orange.svg)](#roadmap)
+[![Tests](https://img.shields.io/badge/tests-61%20passed-brightgreen.svg)](#测试与评测)
+[![Status](https://img.shields.io/badge/status-v1.0-blue.svg)](#开发进度)
 
-> 🚧 **开发中**：PRD v2.0 已定稿（[docs/PRD.md](docs/PRD.md)），按 5 天计划推进；下列「计划功能」在 v1.0 完成前会逐项打勾。
+> 在线体验链接 / 60–90 秒演示视频 / 首屏截图：**待补充**（部署与录制步骤见下方「部署与演示」）。
+> 当前仓库处于 v1.0 功能完成状态：4 个功能区、批量抽取管线、评测、行动中心与 61 个 pytest 均已跑通；未配置 API Key 时可全流程规则降级演示。
 
 ## 这是什么
 
 导入一批用户评论（CSV 或内置示例），ReviewLens 自动完成：
 
-1. **数据清洗与治理**：去重、脱敏、清洗报告
-2. **AI 结构化抽取**：固定标签体系下的「方面级」情感分析，每条结果带原文证据与置信度
-3. **核心洞察看板**：情感占比、主题排行、情感趋势、负面痛点、环比与异常预警
-4. **可追溯与可评测**：任意指标下钻原文；60 条人工标注评测集 + 混淆矩阵 + 页面现场抽标
-5. **AI 行动中心**：一键生成口碑周报、带优先级的改进任务清单、客服/产品/安抚话术，导出 Markdown 报告
+1. **数据清洗与治理**：字段映射、HTML/URL 清理、手机号/邮箱打码、去重、清洗报告
+2. **AI 结构化抽取**：固定标签体系下的**方面级情感分析**，每条结果带原文证据 `evidence`、置信度 `confidence`、紧急度 `urgency`
+3. **核心洞察看板**：情感占比、主题提及排行、情感趋势、负面痛点、环比、异常预警；任意指标可下钻到原文
+4. **可追溯与可评测**：60 条人工标注评测集 + 混淆矩阵 + 页面现场抽标 20 条实时算一致率
+5. **AI 行动中心**：口碑周报、带确定性优先级分的改进任务清单、客服话术 / 产品需求 / 用户安抚文案，导出完整 Markdown 报告
 
-内置三个场景：**影视短评**（默认）、**电商商品评论**、**APP 用户反馈**。
+内置三个场景：**影视短评**（默认）、**电商商品评论**、**APP 用户反馈**，各带一套 12–15 个标签的固定枚举体系。
 
 ## 为什么值得看
 
-- **不编数字**：所有统计由 pandas / SQL 算好，LLM 只做逐条抽取和基于给定数据的文案生成。
-- **不黑屏**：默认示例数据预计算首屏秒开；没有 API Key 时自动切换规则降级模式并明确标注。
-- **敢公开误差**：附带人工标注评测集与一致率、混淆矩阵；支持面试官现场抽标 20 条即时验证。
+- **不编数字**：所有统计由 pandas 确定性计算；LLM 只做逐条抽取和基于给定数据的文案生成；周报/话术生成后做**数字核验**，出现输入之外的数字自动重试并回退规则模板。
+- **不黑屏**：默认示例数据带预计算结果秒开；没有 API Key 自动切换规则降级模式，并在页面明确标注「规则降级，非大模型结果」。
+- **敢公开误差**：附带人工标注评测集 `data/golden_labels.csv`、可复现的评测报告 `docs/eval_report.md`，以及页面上的现场抽标。
 
-## 开发进度
+## 功能清单
 
-- [x] **Day 1** 仓库脚手架与 PRD v2.0；3 场景固定标签体系（43 个标签）；3 套合成示例数据；数据导入、字段映射、清洗报告；4 Tab 页面骨架；14 个 pytest 全绿
-- [x] **Day 2** 抽取管线（Pydantic 校验 / 单条重试 / 失败跳过 / SQLite 缓存与内存降级）、规则降级引擎、3 套预计算示例结果；30 个 pytest 全绿
-- [ ] Day 3 核心看板（KPI / 四图 / 观点摘要 / 原文下钻 / 环比与异常预警）
-- [ ] Day 4 溯源质检（一致率 / 混淆矩阵 / 现场抽标）与 AI 行动中心（周报 / 任务 / 话术 / 报告导出）
-- [ ] Day 5 测试与 CI、README 定稿、演示视频、在线 Demo
+| 功能区 | 内容 |
+|---|---|
+| **核心看板**（默认） | KPI 卡（有效评论数 / 整体好评率 / 高频主题 TOP1 / 最高发负面痛点 / 效率对比）+ 环比与异常预警条 + 四张 Plotly 交互图（环形图、主题横向条形图、情感趋势折线含 7 日均线与异常标记、负面痛点排行）+ 高频观点摘要表 + 主题下钻原评与单条证据卡 |
+| **数据与标签** | CSV 上传（UTF-8 / GB18030 自动识别）、示例数据加载、字段映射、清洗报告（每步过滤条数 / 时间范围 / 越界提示）、开始分析（进度条 + 已处理 X / 共 Y + 失败数）、固定标签体系查看与下载 |
+| **溯源质检** | 按主题 / 情感 / 低置信度筛选原评；质量卡（抽检条数、情感一致率、主题完全一致率、低置信度占比、失败跳过率）；混淆矩阵；抽检对比表；`st.data_editor` 现场抽标 20 条实时算一致率；评论级 / 方面级 / 失败记录 CSV 导出 |
+| **AI 行动中心** | 口碑周报（4 段结构，可复制 Markdown 源码）；改进任务清单（按 `priority_score` 降序，状态可改并持久化到 SQLite，导出 CSV）；痛点内容生成（客服回复话术 / 产品优化需求描述 / 用户安抚文案，带引用评论 ID）；完整 Markdown 报告导出（含数据附录） |
+| **全局配置** | 左侧栏：情感粒度（三分类 / 二分类）、主题展示数量（TOP5 / 10 / 20，只做展示截断不重跑 LLM）、口径说明；顶栏：场景预设、数据来源与运行模式徽标、导出报告 |
 
-## 计划功能（v1.0）
+## 架构与数据流
 
-- [ ] 核心看板（KPI / 四图 / 观点摘要 / 原文下钻）
-- [ ] 数据上传、字段映射、清洗报告
-- [ ] 固定标签体系 + 方面级抽取 + 置信度
-- [ ] 溯源质检（一致率 / 混淆矩阵 / 现场抽标）
-- [ ] AI 行动中心（周报 / 任务清单 / 话术 / 报告导出）
-- [ ] 无 Key 规则降级模式
-- [ ] 测试 + CI + 在线 Demo + 演示视频
+```mermaid
+flowchart LR
+    A[CSV / 示例数据] --> B[cleaning.py<br/>映射·清洗·脱敏·去重]
+    B --> C[pipeline.py<br/>分批抽取·缓存·重试·跳过]
+    C <--> D[llm_client.py<br/>OpenAI 兼容 JSON 模式]
+    C -. 无 Key/失败 .-> E[fallback.py<br/>规则降级引擎]
+    C --> F[(storage.py<br/>SQLite 缓存 / runs / 任务状态)]
+    C --> G[payload.json<br/>reviews + aspects + meta]
+    G --> H[analytics.py<br/>KPI·主题·趋势·环比·异常·优先级分]
+    G --> I[evaluation.py<br/>一致率·混淆矩阵·现场抽标]
+    G --> J[insights.py<br/>摘要·周报·任务·话术]
+    H --> K[app.py<br/>4 个功能区]
+    I --> K
+    J --> K
+    H --> L[export.py<br/>CSV / Markdown 报告]
+```
+
+**模块职责**
+
+| 文件 | 职责 |
+|---|---|
+| `app.py` | Streamlit 页面与交互，不写业务计算 |
+| `config.py` | 读取 `.env` / `st.secrets`、路径、场景与标签读取 |
+| `cleaning.py` | CSV 解析、字段映射猜测、文本清洗、PII 打码、去重、清洗报告 |
+| `schema.py` | Pydantic v2 结果契约与规范化（枚举校验、evidence 子串校验、截断） |
+| `prompts.py` | 全部 Prompt 模板（抽取 / 摘要 / 周报 / 行动文案）+ `PROMPT_VERSION` |
+| `llm_client.py` | OpenAI 兼容客户端：JSON 模式、超时重试、宽松 JSON 解析、用量统计 |
+| `fallback.py` | 规则降级引擎：情感词典 + 否定识别 + 每场景标签关键词 |
+| `pipeline.py` | 批量抽取管线：缓存 → 分批 → 校验 → 单条重试 1 次 → 失败跳过 → 落库 |
+| `storage.py` | SQLite（`runs / reviews / aspects / cache / task_status`），不可写时自动降级为内存 |
+| `analytics.py` | 指标聚合：KPI、主题/痛点、趋势、环比、异常检测、优先级分、提效倍数 |
+| `evaluation.py` | 人工评测集评测、混淆矩阵、现场抽标计算 |
+| `insights.py` | 主题摘要、周报、任务清单、痛点文案（LLM + 规则模板兜底 + 数字核验） |
+| `export.py` | CSV（UTF-8-SIG）与完整 Markdown 报告 |
+| `scripts/` | `gen_demo_data.py` 生成示例数据；`precompute_demo.py` 生成预计算结果；`eval_report.py` 生成评测报告 |
+
+## 关键设计
+
+### 1. 固定标签体系（跨期口径稳定）
+
+每个场景 12–15 个标签，按组组织，每个标签带定义与正反例（`config/taxonomy.json`），Prompt 只允许模型从枚举中选择。解决「物流慢 / 快递慢 / 配送慢」被拆成多个主题导致柱状图碎裂的问题；TOP5/10/20 仅做展示截断。
+
+### 2. 证据链
+
+每条评论输出：`overall_sentiment`、`confidence`、`aspects[{aspect, sentiment, evidence, confidence, urgency}]`、`summary`。
+`evidence` 必须是清洗后原文的连续子串（代码校验，不满足则 `confidence = min(confidence, 0.3)`）；看板、任务、话术、报告里的每个数字和结论都能下钻到 `comment_id` 与原文片段。
+
+### 3. 数字先算、LLM 只写文案
+
+- 所有 KPI / 图表 / 环比 / 异常 / 优先级分由 `analytics.py` 计算；
+- 周报 / 话术 / 需求的 Prompt 只喂必要统计与代表原文，明确「不得编造数字与评论」；
+- 生成后做**数字核验**：文案中出现的数字必须能在输入统计 JSON 中找到，否则重试一次，仍不通过则回退确定性模板。
+
+### 4. 口径表（实现与页面说明一致）
+
+| 指标 | 定义 / 公式 | 边界 |
+|---|---|---|
+| 有效评论数 N | 成功完成抽取的评论条数 | 失败跳过的不计入 |
+| 好评率 | 正向条数 / N | 中性不计入分子；二分类模式：好评 = 正向 + 中性，差评 = 负向 |
+| 主题提及数 | 提及该主题的**去重**评论条数 | 同一评论多次提及算 1 条 |
+| 负面痛点条数 | 该主题 `sentiment=negative` 的去重评论条数 | 痛点排序依据 |
+| 负面提及率 | 负面条数 / 主题提及数 | hover 与卡片说明 |
+| 环比 | 按时间排序后，后 50% 时段 vs 前 50% 时段（各 ≥ 30 条才计算） | 否则显示「样本不足」及原因 |
+| 异常检测 | 按日负面率 vs 基线（[当日-28 天, 当日-7 天] 的日均值与标准差）；z ≥ 2 且绝对升幅 ≥ 10pp 且当日样本 ≥ 5 → 预警 | 时间跨度 < 14 天跳过 |
+| `priority_score` | 负面最高紧急度权重（高 100 / 中 50 / 低 10）+ min(负面条数, 10) × 4 + 负面提及率 × 20，四舍五入取整 | P0 ≥ 110，P1 ≥ 70，其余 P2 |
+| 提效倍数 | (N × 30 秒) / 实际耗时（点击开始到抽取结束，含重试） | 页面注明「按每条 30 秒估算」 |
+| 情感一致率 | AI 整体情感与人工标注一致的条数 / 已标注条数 | 仅统计有人工标签的样本 |
+| 主题完全一致率 / 主题命中率 | 集合完全相同的条数 / 已标注条数；人工主题被 AI 覆盖的比例 | — |
+| 低置信度占比 | `confidence < 0.6` 的有效评论 / N | 规则模式置信度上限 0.5 |
+
+### 5. 永不黑屏的降级设计
+
+| 故障 | 行为 |
+|---|---|
+| 未配置 `LLM_API_KEY` | 自动走 `fallback.py` 规则引擎；页面黄色提示条标注「规则降级模式，非大模型结果」；置信度 ≤ 0.5 |
+| LLM 整批调用失败 | 该批降级为逐条调用；单条失败重试 1 次，仍失败记入 `failed`（含中文原因）并跳过，不阻塞其余评论 |
+| LLM 全部评论均失败（Key 无效 / 断网） | 自动整体切换规则引擎并展示结果，页面红色提示「大模型调用全部失败，已切换规则降级」 |
+| 模型返回非法 JSON / 结构不合规 | 宽松解析（去围栏 / 截取括号）→ Pydantic 校验 → 进入单条重试队列 → 仍失败跳过 |
+| SQLite 不可写 | 自动退化为进程内内存存储，缓存 / 历史对比 / 任务状态功能保留 |
+| 预计算示例文件缺失 | 首屏即时用规则引擎跑一遍兜底 |
+| 缺少时间字段 | 自动隐藏趋势图，环比与异常检测跳过并说明原因 |
+| 文案出现输入之外的数字 | 周报重试一次后回退模板；话术直接回退模板 |
+
+## 测试与评测
+
+### 自动化测试（61 个用例，全部离线，不访问网络）
+
+```bash
+python -m pytest -q
+# 61 passed
+```
+
+覆盖：清洗与脱敏、CSV 编码、字段猜测；Pydantic 校验（未知标签丢弃、证据降级、截断、中文别名）；JSON 宽松解析；规则引擎（证据子串、否定识别、无评分词典兜底）；管线（缓存命中、单条重试、批次失败降级、全部失败不崩）；存储降级；指标口径（好评率两种模式、去重计数、优先级公式、异常检测、环比门槛、提效倍数）；评测与现场抽标；文案生成（防幻觉数字核验与回退）；导出（BOM、列、报告章节）；以及 AppTest 页面主链路（默认看板、四图、导航四页、开始分析自动跳转、参数切换、周报生成）。
+
+### 人工评测集结果（可复现）
+
+- 评测集：`data/golden_labels.csv` —— 60 条影视短评示例数据，**单标注者按语义逐条标注**（评分定义情感 + 固定枚举标签）
+- 待评结果：`data/demo/movie_result.json` —— **当前为规则降级引擎生成**（本机未配置 LLM Key）
+- 复现：`python scripts/eval_report.py` → 生成 `docs/eval_report.md`
+
+| 指标 | 结果 | 明细 |
+|---|---|---|
+| 抽样条数 | 60 | 全部对齐，0 条缺失 |
+| 情感一致率 | **96.7%** | 58 / 60（2 条未评分评论规则词典未识别出正向） |
+| 主题完全一致率 | **78.3%** | 47 / 60 |
+| 主题命中率 | **97.1%** | 人工主题被 AI 覆盖的比例 |
+| 低置信度占比（<0.6） | 100% | 规则模式置信度上限 0.5，属预期 |
+| 抽取失败跳过 | 0 条 | — |
+
+混淆矩阵（行 = 人工，列 = AI）：
+
+| 人工 \ AI | AI·正向 | AI·中性 | AI·负向 |
+|---|---|---|---|
+| 正向 | 30 | 2 | 0 |
+| 中性 | 0 | 12 | 0 |
+| 负向 | 0 | 0 | 16 |
+
+> 说明：以上数字是**规则降级引擎（不调用大模型）**的下限表现。配置 `LLM_API_KEY` 后执行
+> `python scripts/precompute_demo.py --scenario movie --force && python scripts/eval_report.py`，即可用大模型结果重跑同一评测并更新本表。
+
+### 已知局限（如实声明）
+
+- 评测集为**单标注者、60 条、基于合成示例数据**，不代表真实业务分布；主题一致率按集合严格比较，温和归类差异会被计为不一致。
+- LLM 逐条抽取存在误判；`confidence` 是模型自评（规则模式固定 ≤0.5），未经概率校准，不能当统计置信度。
+- 固定标签枚举保证跨期一致，但跨场景不可直接比较；新场景需先扩展 `config/taxonomy.json`。
+- 规则降级模式仅保证无 Key 时可完整演示，不应当作正式分析结论。
+- 示例数据为**合成数据**，不来自任何真实平台或用户。
+
+## 与开源项目的区别
+
+做选题前调研了 GitHub 同类项目，仅借鉴思路、未复制代码：
+
+| 项目 | 它做了什么 | 本项目的差异 / 借鉴点 |
+|---|---|---|
+| [mivlabs/review-insight-ai](https://github.com/mivlabs/review-insight-ai) | CSV→pandas→LLM→SQLite→Streamlit+Plotly 的评论分析看板 | 技术栈相近，但无溯源、评测与行动产出；借鉴了业务价值写法与测试意识 |
+| [mertcaralan/ai-review-analysis-pipeline](https://github.com/mertcaralan/ai-review-analysis-pipeline) | FastAPI+Streamlit 的评论 BI 管道，带优先级评分与 Pydantic 校验 | 借鉴「确定性优先级评分」思路，扩展为可解释的 `priority_score` 公式 |
+| [JiMeng888/hotel-opinion-analysis](https://github.com/JiMeng888/hotel-opinion-analysis) | 酒店舆情全链路（采集/预警/改进闭环/日周月报），重架构 | 借鉴「改进闭环 + 如实说明」的 README 写法；本项目保持单机轻栈、5 天可完成 |
+| [shaosoyuan/app-review-insights](https://github.com/shaosoyuan/app-review-insights) | App 评论→发现→PRD，证据引用与防幻觉 Prompt | 借鉴「证据引用 + 降级模式」；本项目把证据链落到方面级 `evidence` 与 `comment_id` |
+| [liangdabiao/easy-amazon-voc](https://github.com/liangdabiao/easy-amazon-voc) | CSV 上传→标签体系→逐条打标→导出 | 借鉴「标签体系先行」；本项目改为固定枚举 + 定义 + 正反例注入 Prompt |
+| [siqi0719/review-analysis-agent](https://github.com/siqi0719/review-analysis-agent) | SQL + LLM 的评论分析 Agent | 采纳其核心原则「数字先算好，大模型只写结论和建议」 |
+| 高星舆情系统（TrendRadar、BettaFish、思通舆情等） | 全网采集、热榜监控、实时推送 | 赛道不同：本项目不做爬虫与监控，聚焦**可解释、可追溯、可评测的评论洞察闭环** |
+
+## AI 协作记录（vibe coding）
+
+本项目按 vibe coding 工作流完成，诚实记录如下：
+
+- **协作方式**：需求拆解、PRD、模块实现、测试与调试由 AI 编程工具（WorkBuddy）协作完成；项目所有者负责方向选择、口径拍板与验收。每次只让 AI 改一个模块，改完立即运行测试与页面冒烟验证。
+- **任务拆解**：按 5 天拆分（数据层 → 抽取管线 → 看板 → 质检与行动 → 测试/文档），每天都有可运行验收点；PRD 是唯一口径来源，偏离前先改 PRD。
+- **开发中真实修过的问题**：
+  1. Streamlit 1.68 弃用 `use_container_width` → 全部改为 `width="stretch"`，`requirements.txt` 要求 `streamlit>=1.50`；
+  2. `st.session_state.nav` 在导航控件实例化后不可写入 → 改用 `_go_nav` 中转键，在下一轮渲染控件创建前生效；
+  3. 规则引擎否定窗口只有 3 个字，导致「配角也没有一个出戏的」被判成负面 → 放宽到 4 字 + 排除「不过 / 不错 / 不少」等非否定词；
+  4. 评测报告脚本依赖 `tabulate`（`to_markdown`）导致缺依赖报错 → 自写不依赖第三方库的 Markdown 表格；
+  5. AppTest 里 `selectbox` 的整数选项在状态回放时序列化为字符串导致 `ValueError` → 主题展示数量改为字符串选项 + `format_func`。
+- **如何验证 AI 产出**：61 个 pytest（含 6 个 AppTest 页面交互测试）；`scripts/precompute_demo.py` 每次生成后自动断言「标签必须在枚举内」「证据必须是原文子串」；`scripts/eval_report.py` 可复现评测数字。
 
 ## 快速开始
 
@@ -51,17 +203,100 @@
 git clone <repo-url> reviewlens && cd reviewlens
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env      # 填入 LLM_API_KEY（不填也能以示例/降级模式运行）
-streamlit run app.py
+cp .env.example .env      # 填入 LLM_API_KEY（不填也能以示例/规则降级模式完整运行）
+python -m streamlit run app.py
 ```
 
-## 文档
+> 本机实测（2026-12-15）：Python 3.13 / streamlit 1.68.0 / pandas 3.1.2 / plotly 7.2.0 / pydantic 2.14.4 / openai 3.69.1 / pytest 9.2.0。
+> 若官方 PyPI 较慢，可换镜像：`pip install -r requirements.txt -i https://mirrors.cloud.tencent.com/pypi/simple`。
 
-- 产品需求与口径：[docs/PRD.md](docs/PRD.md)
+### 环境变量（`.env` 或 Streamlit Secrets）
+
+| 变量 | 说明 | 默认 |
+|---|---|---|
+| `LLM_API_KEY` | OpenAI 兼容接口密钥；为空则走规则降级模式 | 空 |
+| `LLM_BASE_URL` | 接口地址，DeepSeek：`https://api.deepseek.com/v1`；通义：`https://dashscope.aliyuncs.com/compatible-mode/v1` | DeepSeek |
+| `LLM_MODEL` | 模型名，如 `deepseek-chat` / `qwen-plus` | `deepseek-chat` |
+| `BATCH_SIZE` | 每批评论数（1–50） | 20 |
+| `LLM_TIMEOUT` | 单次调用超时秒数 | 60 |
+
+### 部署到 Streamlit Community Cloud
+
+1. 把仓库推到 GitHub（确认 `.env`、`.streamlit/secrets.toml`、`data/app.db` 都未被提交）；
+2. 在 share.streamlit.io 新建应用，入口选 `app.py`；
+3. 在应用 Settings → Secrets 中填入（TOML 格式）：
+
+```toml
+LLM_API_KEY = "sk-..."
+LLM_BASE_URL = "https://api.deepseek.com/v1"
+LLM_MODEL = "deepseek-chat"
+```
+
+4. 不填 Secrets 也能打开：页面会以预计算示例 + 规则降级模式完整演示。
+
+### 部署与演示（待办清单）
+
+- [ ] 推送到 GitHub 后在仓库 About 填写简介与 Topics：`streamlit`, `llm`, `prompt-engineering`, `sentiment-analysis`, `aspect-based-sentiment`, `data-analysis`, `ai-application`, `python`
+- [ ] Streamlit Cloud 部署并回填在线体验链接到本 README 顶部
+- [ ] 录制 60–90 秒演示视频（建议顺序：首屏看板 → 切换场景/参数 → 上传或重跑显示进度 → 下钻原文 → 混淆矩阵与现场抽标 → 一键生成周报/话术 → 下载报告）
+- [ ] 截图 / GIF 放入 `docs/images/`
+- [ ] 推送后确认 GitHub Actions CI 变绿；打 tag `v1.0.0` 并创建 Release
+
+## 目录结构
+
+```
+reviewlens/
+├─ app.py                    # Streamlit 入口（4 个功能区）
+├─ config.py                 # 环境变量 / secrets / 场景与标签读取
+├─ cleaning.py               # CSV 解析、字段映射、清洗、脱敏、去重、清洗报告
+├─ schema.py                 # Pydantic 结果契约与规范化校验
+├─ prompts.py                # 全部 Prompt 模板与版本
+├─ llm_client.py             # OpenAI 兼容客户端（JSON 模式 / 重试 / 用量）
+├─ fallback.py               # 规则降级引擎
+├─ pipeline.py               # 批量抽取管线（缓存 / 重试 / 跳过 / 进度回调）
+├─ storage.py                # SQLite + 内存降级
+├─ analytics.py              # 指标聚合（KPI / 主题 / 趋势 / 环比 / 异常 / 优先级分）
+├─ evaluation.py             # 一致率 / 混淆矩阵 / 现场抽标
+├─ insights.py               # 摘要 / 周报 / 任务 / 话术（LLM + 模板兜底 + 数字核验）
+├─ export.py                 # CSV 与完整 Markdown 报告
+├─ config/
+│  ├─ taxonomy.json          # 3 个场景固定标签体系（43 个标签）
+│  └─ scenario.json          # 场景名、示例数据与结果路径、字段映射
+├─ data/
+│  ├─ demo/                  # 3 套合成示例 CSV + 对应预计算 result.json
+│  ├─ golden_labels.csv      # 60 条影视短评人工标注评测集
+│  └─ app.db                 # 运行期生成（已在 .gitignore 中）
+├─ scripts/
+│  ├─ gen_demo_data.py       # 可复现生成 3 套合成示例数据
+│  ├─ precompute_demo.py     # 生成预计算结果（有 Key 走 LLM，无 Key 走规则）
+│  └─ eval_report.py         # 生成 docs/eval_report.md
+├─ docs/
+│  ├─ PRD.md                 # 产品需求、口径、Prompt 设计、排期（唯一口径来源）
+│  └─ eval_report.md         # 可复现评测报告
+├─ tests/                    # 61 个 pytest 用例（离线）
+├─ .github/workflows/ci.yml  # GitHub Actions：安装依赖 + pytest
+├─ .streamlit/config.toml    # 基础主题配置
+├─ requirements.txt / .env.example / .gitignore / LICENSE / README.md
+```
+
+## 开发进度
+
+- [x] **Day 1** 仓库脚手架与 PRD v2.0；3 场景固定标签体系（43 个标签）；3 套合成示例数据；数据导入、字段映射、清洗报告
+- [x] **Day 2** 抽取管线（Pydantic 校验 / 单条重试 / 失败跳过 / SQLite 缓存与内存降级）、规则降级引擎、3 套预计算示例结果
+- [x] **Day 3** 核心看板（KPI / 环比 / 异常预警 / 四图 / 观点摘要 / 原文下钻 / 参数切换）
+- [x] **Day 4** 溯源质检（60 条评测集 / 混淆矩阵 / 现场抽标 / CSV 导出）与 AI 行动中心（周报 / 任务 / 话术 / 报告导出）
+- [x] **Day 5** 61 个 pytest（含页面主链路）+ 评测报告脚本 + README 定稿 + CI 配置
+- [ ] 待办：在线 Demo 部署链接、60–90 秒演示视频、首屏截图/GIF、推送后确认 CI 绿并打 tag `v1.0.0`
+
+## 路线图（暂不做 / Backlog）
+
+共现 lift 关系图、AI 起草标签体系、对话式问数（只读 SQL）、PDF / Word 报告、多平台采集、图像 / 视频水印溯源、多用户与权限、定时任务与推送。
 
 ## 数据与合规
 
-示例数据为**合成数据**，仅用于演示；`golden_labels.csv` 为人工标注，供评测复现。参考的开源项目仅借鉴思路，未复制其代码（详见最终版 README 的竞品对标一节）。
+- 示例数据为**合成数据**，仅用于演示；`golden_labels.csv` 为基于示例数据的人工标注，供评测复现。
+- 不做爬虫、不采集真实用户数据；上传数据仅在本机会话与 `data/app.db`（已 gitignore）中处理，手机号 / 邮箱在清洗阶段打码。
+- 参考的开源项目仅借鉴思路，未复制其代码；本项目采用 MIT 许可。
 
 ## License
 

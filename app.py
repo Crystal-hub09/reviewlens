@@ -240,6 +240,12 @@ def _mode_banner(analysis: dict) -> None:
     """规则降级 / 预计算示例必须明确标注，避免把规则结果误认为大模型结果。"""
     if analysis["meta"].get("mode") == "llm":
         return
+    if analysis["meta"].get("fallback_from") == "llm":
+        st.error(
+            f"大模型调用全部失败（{analysis['meta'].get('llm_failure_count', analysis['kpis']['n_skipped'])} 条均未成功），"
+            "已自动切换为规则降级模式并展示规则结果；请检查 LLM_API_KEY / 网络 / 模型名后重新分析。"
+        )
+        return
     if st.session_state.get("result_source") == "demo_precomputed":
         st.warning(
             "当前展示示例数据的预计算结果，由规则降级引擎生成（未配置 LLM_API_KEY），非大模型结果。"
