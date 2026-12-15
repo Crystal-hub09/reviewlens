@@ -1,0 +1,1057 @@
+{
+ "meta": {
+  "run_id": "app-20261215213630-6d63",
+  "scenario": "app",
+  "mode": "rule",
+  "model": "rule-engine",
+  "prompt_version": "v1.0",
+  "created_at": "2026-12-15T21:36:30",
+  "source": "demo",
+  "n_raw": 46,
+  "n_valid": 46,
+  "n_skipped": 0,
+  "n_cache_hits": 0,
+  "n_aspects": 69,
+  "duration_s": 0.0,
+  "params": {
+   "sentiment_mode": "three",
+   "top_n": 10
+  },
+  "usage": {
+   "calls": 0,
+   "retries": 0,
+   "failures": 0,
+   "prompt_tokens": 0,
+   "completion_tokens": 0
+  },
+  "precomputed": true,
+  "clean_report": {
+   "raw_rows": 46,
+   "kept": 46,
+   "dropped_empty": 0,
+   "dropped_too_short": 0,
+   "dropped_duplicate": 0,
+   "has_date": true,
+   "date_min": "2026-11-24",
+   "date_max": "2026-12-07",
+   "bad_ratings": 0
+  }
+ },
+ "reviews": [
+  {
+   "review_id": "A001",
+   "content": "上个月误扣的费用，联系客服当天就退了。",
+   "date": "2026-11-24",
+   "rating": 5.0,
+   "likes": 66,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "上个月误扣的费用"
+  },
+  {
+   "review_id": "A002",
+   "content": "界面设计进步很大，字体和配色都舒服。",
+   "date": "2026-11-24",
+   "rating": 5.0,
+   "likes": 172,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "界面设计进步很大"
+  },
+  {
+   "review_id": "A003",
+   "content": "广告很少，体验比同类 App 好太多。",
+   "date": "2026-11-25",
+   "rating": 5.0,
+   "likes": 122,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "广告很少"
+  },
+  {
+   "review_id": "A004",
+   "content": "权限要得很克制，不像别的 App 要通讯录。",
+   "date": "2026-11-25",
+   "rating": 5.0,
+   "likes": 12,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "权限要得很克制"
+  },
+  {
+   "review_id": "A005",
+   "content": "内容更新很及时，热点跟得上。",
+   "date": "2026-11-25",
+   "rating": 4.0,
+   "likes": 174,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "内容更新很及时"
+  },
+  {
+   "review_id": "A006",
+   "content": "开屏广告关不掉，摇一摇还乱跳转，太恶心了。",
+   "date": "2026-11-25",
+   "rating": 1.0,
+   "likes": 142,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "开屏广告关不掉"
+  },
+  {
+   "review_id": "A007",
+   "content": "半年没更新了，评论区都没人管。",
+   "date": "2026-11-25",
+   "rating": 2.0,
+   "likes": 309,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "半年没更新了"
+  },
+  {
+   "review_id": "A008",
+   "content": "反馈了三次没人理，客服就是个摆设。",
+   "date": "2026-11-25",
+   "rating": 1.0,
+   "likes": 278,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "反馈了三次没人理"
+  },
+  {
+   "review_id": "A009",
+   "content": "界面太乱了，满屏小红点和弹窗。",
+   "date": "2026-11-25",
+   "rating": 2.0,
+   "likes": 182,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "界面太乱了"
+  },
+  {
+   "review_id": "A010",
+   "content": "加载半天出一张图，流量还跑得飞快。",
+   "date": "2026-11-25",
+   "rating": 2.0,
+   "likes": 207,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "加载半天出一张图"
+  },
+  {
+   "review_id": "A011",
+   "content": "操作很顺手，手势返回终于做了。",
+   "date": "2026-11-26",
+   "rating": 4.0,
+   "likes": 121,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "操作很顺手"
+  },
+  {
+   "review_id": "A012",
+   "content": "加载速度快了不少，弱网也能用。",
+   "date": "2026-11-26",
+   "rating": 4.0,
+   "likes": 111,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "加载速度快了不少"
+  },
+  {
+   "review_id": "A013",
+   "content": "全是标题党，点进去内容空洞。",
+   "date": "2026-11-26",
+   "rating": 1.0,
+   "likes": 296,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "全是标题党"
+  },
+  {
+   "review_id": "A014",
+   "content": "登录很方便，支持一键登录。",
+   "date": "2026-11-27",
+   "rating": 4.0,
+   "likes": 48,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "登录很方便"
+  },
+  {
+   "review_id": "A015",
+   "content": "客服处理很及时，反馈的 bug 两天就修了。",
+   "date": "2026-11-27",
+   "rating": 5.0,
+   "likes": 63,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "客服处理很及时"
+  },
+  {
+   "review_id": "A016",
+   "content": "会员价格能接受，权益也实用。",
+   "date": "2026-11-28",
+   "rating": 4.0,
+   "likes": 33,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "会员价格能接受"
+  },
+  {
+   "review_id": "A017",
+   "content": "更新后界面变了，适应了两天。",
+   "date": "2026-11-28",
+   "rating": 3.0,
+   "likes": 241,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "更新后界面变了"
+  },
+  {
+   "review_id": "A018",
+   "content": "连搜索功能都没有，找条内容要翻半天。",
+   "date": "2026-11-28",
+   "rating": 1.0,
+   "likes": 114,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "连搜索功能都没有"
+  },
+  {
+   "review_id": "A019",
+   "content": "扣费退款拖了半个月，一直让我等。",
+   "date": "2026-11-28",
+   "rating": 2.0,
+   "likes": 288,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "扣费退款拖了半个月"
+  },
+  {
+   "review_id": "A020",
+   "content": "更新完打开就闪退，根本用不了。",
+   "date": "2026-11-29",
+   "rating": 1.0,
+   "likes": 315,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "更新完打开就闪退"
+  },
+  {
+   "review_id": "A021",
+   "content": "新版卡得要命，点一下转圈三秒。",
+   "date": "2026-11-29",
+   "rating": 1.0,
+   "likes": 22,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "新版卡得要命"
+  },
+  {
+   "review_id": "A022",
+   "content": "会员权益一缩再缩，价格倒涨了。",
+   "date": "2026-11-29",
+   "rating": 2.0,
+   "likes": 80,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "会员权益一缩再缩"
+  },
+  {
+   "review_id": "A023",
+   "content": "新版本反而难用，改回旧版了。",
+   "date": "2026-11-29",
+   "rating": 2.0,
+   "likes": 101,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "新版本反而难用"
+  },
+  {
+   "review_id": "A024",
+   "content": "新版本流畅多了，之前切换页面要卡两秒。",
+   "date": "2026-11-30",
+   "rating": 5.0,
+   "likes": 74,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "新版本流畅多了"
+  },
+  {
+   "review_id": "A025",
+   "content": "用了一个月没闪退过，稳定。",
+   "date": "2026-11-30",
+   "rating": 5.0,
+   "likes": 48,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "用了一个月没闪退过"
+  },
+  {
+   "review_id": "A026",
+   "content": "客服回复有点慢，但最后还是解决了。",
+   "date": "2026-11-30",
+   "rating": null,
+   "likes": 276,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "客服回复有点慢"
+  },
+  {
+   "review_id": "A027",
+   "content": "新版本加了功能，但也更臃肿了。",
+   "date": "2026-11-30",
+   "rating": 3.0,
+   "likes": 119,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "新版本加了功能"
+  },
+  {
+   "review_id": "A028",
+   "content": "功能越来越全了，想要的搜索终于加上了。",
+   "date": "2026-12-02",
+   "rating": 5.0,
+   "likes": 8,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "功能越来越全了"
+  },
+  {
+   "review_id": "A029",
+   "content": "界面很清爽，找东西一目了然。",
+   "date": "2026-12-02",
+   "rating": 5.0,
+   "likes": 88,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "界面很清爽"
+  },
+  {
+   "review_id": "A030",
+   "content": "功能还行，就是有些入口藏得太深，找半天。",
+   "date": "2026-12-02",
+   "rating": 3.0,
+   "likes": 168,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "功能还行"
+  },
+  {
+   "review_id": "A031",
+   "content": "验证码永远收不到，换了手机号也不行。",
+   "date": "2026-12-02",
+   "rating": 2.0,
+   "likes": 284,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "验证码永远收不到"
+  },
+  {
+   "review_id": "A032",
+   "content": "这次更新改掉了好几个老问题，好评。",
+   "date": "2026-12-03",
+   "rating": 4.0,
+   "likes": 11,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "这次更新改掉了好几个老问题"
+  },
+  {
+   "review_id": "A033",
+   "content": "内容质量参差不齐，好的很好，水的水。",
+   "date": "2026-12-03",
+   "rating": 3.0,
+   "likes": 77,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "内容质量参差不齐"
+  },
+  {
+   "review_id": "A034",
+   "content": "操作逻辑反人类，想注销账号比登天还难。",
+   "date": "2026-12-03",
+   "rating": 1.0,
+   "likes": 7,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "操作逻辑反人类"
+  },
+  {
+   "review_id": "A035",
+   "content": "不给通讯录权限就不让用，吃相难看。",
+   "date": "2026-12-03",
+   "rating": 1.0,
+   "likes": 144,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "不给通讯录权限就不让用"
+  },
+  {
+   "review_id": "A036",
+   "content": "总体还行，偶尔闪退，能接受。",
+   "date": "2026-12-04",
+   "rating": 3.0,
+   "likes": 302,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "总体还行"
+  },
+  {
+   "review_id": "A037",
+   "content": "不常用，偶尔打开查个东西，还行。",
+   "date": "2026-12-04",
+   "rating": 3.0,
+   "likes": 177,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "不常用"
+  },
+  {
+   "review_id": "A038",
+   "content": "注册就要绑手机号，还要人脸，隐私呢？",
+   "date": "2026-12-04",
+   "rating": 2.0,
+   "likes": 57,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "注册就要绑手机号"
+  },
+  {
+   "review_id": "A039",
+   "content": "内容质量挺高，干货很多，每天睡前都会刷一会儿。",
+   "date": "2026-12-05",
+   "rating": 5.0,
+   "likes": 98,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "内容质量挺高"
+  },
+  {
+   "review_id": "A040",
+   "content": "内容不错，但广告越来越多了。",
+   "date": "2026-12-05",
+   "rating": 3.0,
+   "likes": 189,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "内容不错"
+  },
+  {
+   "review_id": "A041",
+   "content": "会员有点贵，权益一般，开了个月卡试试。",
+   "date": "2026-12-05",
+   "rating": null,
+   "likes": 232,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "会员有点贵"
+  },
+  {
+   "review_id": "A042",
+   "content": "界面中规中矩，没什么惊喜。",
+   "date": "2026-12-05",
+   "rating": 3.0,
+   "likes": 233,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "界面中规中矩"
+  },
+  {
+   "review_id": "A043",
+   "content": "反馈问题后真的收到了修复更新，有在认真听用户的话。",
+   "date": "2026-12-06",
+   "rating": 5.0,
+   "likes": 9,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "反馈问题后真的收到了修复更新"
+  },
+  {
+   "review_id": "A044",
+   "content": "登录有时候收不到验证码，重试几次才行。",
+   "date": "2026-12-06",
+   "rating": 3.0,
+   "likes": 247,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "登录有时候收不到验证码"
+  },
+  {
+   "review_id": "A045",
+   "content": "更新很勤快，基本每周都有新内容。",
+   "date": "2026-12-07",
+   "rating": 4.0,
+   "likes": 24,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "更新很勤快"
+  },
+  {
+   "review_id": "A046",
+   "content": "莫名其妙被自动续费扣了 68，退款入口藏得比什么都深。",
+   "date": "2026-12-07",
+   "rating": 1.0,
+   "likes": 4,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "莫名其妙被自动续费扣了 68"
+  }
+ ],
+ "aspects": [
+  {
+   "review_id": "A001",
+   "aspect": "扣费退款",
+   "sentiment": "positive",
+   "evidence": "上个月误扣的费用",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A001",
+   "aspect": "客服反馈",
+   "sentiment": "positive",
+   "evidence": "联系客服当天就退了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A002",
+   "aspect": "界面设计",
+   "sentiment": "positive",
+   "evidence": "界面设计进步很大",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A003",
+   "aspect": "广告体验",
+   "sentiment": "positive",
+   "evidence": "广告很少",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A004",
+   "aspect": "隐私权限",
+   "sentiment": "positive",
+   "evidence": "权限要得很克制",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A005",
+   "aspect": "内容更新",
+   "sentiment": "positive",
+   "evidence": "内容更新很及时",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A005",
+   "aspect": "内容质量",
+   "sentiment": "positive",
+   "evidence": "内容更新很及时",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A005",
+   "aspect": "版本更新",
+   "sentiment": "positive",
+   "evidence": "内容更新很及时",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A006",
+   "aspect": "广告体验",
+   "sentiment": "negative",
+   "evidence": "开屏广告关不掉",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A006",
+   "aspect": "界面设计",
+   "sentiment": "negative",
+   "evidence": "摇一摇还乱跳转",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A007",
+   "aspect": "内容更新",
+   "sentiment": "negative",
+   "evidence": "半年没更新了",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A007",
+   "aspect": "版本更新",
+   "sentiment": "negative",
+   "evidence": "半年没更新了",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A008",
+   "aspect": "客服反馈",
+   "sentiment": "negative",
+   "evidence": "客服就是个摆设",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A009",
+   "aspect": "界面设计",
+   "sentiment": "negative",
+   "evidence": "界面太乱了",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A009",
+   "aspect": "广告体验",
+   "sentiment": "negative",
+   "evidence": "满屏小红点和弹窗",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A010",
+   "aspect": "性能卡顿",
+   "sentiment": "negative",
+   "evidence": "加载半天出一张图",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A011",
+   "aspect": "操作交互",
+   "sentiment": "positive",
+   "evidence": "操作很顺手",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A012",
+   "aspect": "性能卡顿",
+   "sentiment": "positive",
+   "evidence": "加载速度快了不少",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A013",
+   "aspect": "内容质量",
+   "sentiment": "negative",
+   "evidence": "点进去内容空洞",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A014",
+   "aspect": "登录注册",
+   "sentiment": "positive",
+   "evidence": "登录很方便",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A015",
+   "aspect": "客服反馈",
+   "sentiment": "positive",
+   "evidence": "客服处理很及时",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A016",
+   "aspect": "会员付费",
+   "sentiment": "positive",
+   "evidence": "会员价格能接受",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A017",
+   "aspect": "界面设计",
+   "sentiment": "neutral",
+   "evidence": "更新后界面变了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A017",
+   "aspect": "版本更新",
+   "sentiment": "neutral",
+   "evidence": "更新后界面变了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A018",
+   "aspect": "功能缺失",
+   "sentiment": "negative",
+   "evidence": "连搜索功能都没有",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A018",
+   "aspect": "内容质量",
+   "sentiment": "negative",
+   "evidence": "找条内容要翻半天",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A019",
+   "aspect": "扣费退款",
+   "sentiment": "negative",
+   "evidence": "扣费退款拖了半个月",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A020",
+   "aspect": "稳定性闪退",
+   "sentiment": "negative",
+   "evidence": "更新完打开就闪退",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A020",
+   "aspect": "版本更新",
+   "sentiment": "negative",
+   "evidence": "更新完打开就闪退",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A021",
+   "aspect": "性能卡顿",
+   "sentiment": "negative",
+   "evidence": "新版卡得要命",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A021",
+   "aspect": "版本更新",
+   "sentiment": "negative",
+   "evidence": "新版卡得要命",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A022",
+   "aspect": "会员付费",
+   "sentiment": "negative",
+   "evidence": "会员权益一缩再缩",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A023",
+   "aspect": "版本更新",
+   "sentiment": "negative",
+   "evidence": "新版本反而难用",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A023",
+   "aspect": "操作交互",
+   "sentiment": "negative",
+   "evidence": "新版本反而难用",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A024",
+   "aspect": "性能卡顿",
+   "sentiment": "positive",
+   "evidence": "之前切换页面要卡两秒",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A024",
+   "aspect": "版本更新",
+   "sentiment": "positive",
+   "evidence": "新版本流畅多了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A025",
+   "aspect": "稳定性闪退",
+   "sentiment": "positive",
+   "evidence": "用了一个月没闪退过",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A026",
+   "aspect": "性能卡顿",
+   "sentiment": "positive",
+   "evidence": "客服回复有点慢",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A026",
+   "aspect": "客服反馈",
+   "sentiment": "positive",
+   "evidence": "客服回复有点慢",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A027",
+   "aspect": "版本更新",
+   "sentiment": "neutral",
+   "evidence": "新版本加了功能",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A027",
+   "aspect": "功能缺失",
+   "sentiment": "neutral",
+   "evidence": "新版本加了功能",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A028",
+   "aspect": "功能缺失",
+   "sentiment": "positive",
+   "evidence": "功能越来越全了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A029",
+   "aspect": "界面设计",
+   "sentiment": "positive",
+   "evidence": "界面很清爽",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A030",
+   "aspect": "功能缺失",
+   "sentiment": "neutral",
+   "evidence": "功能还行",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A030",
+   "aspect": "操作交互",
+   "sentiment": "neutral",
+   "evidence": "就是有些入口藏得太深",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A031",
+   "aspect": "登录注册",
+   "sentiment": "negative",
+   "evidence": "验证码永远收不到",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A032",
+   "aspect": "版本更新",
+   "sentiment": "positive",
+   "evidence": "这次更新改掉了好几个老问题",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A033",
+   "aspect": "内容质量",
+   "sentiment": "neutral",
+   "evidence": "内容质量参差不齐",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A034",
+   "aspect": "操作交互",
+   "sentiment": "negative",
+   "evidence": "操作逻辑反人类",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A034",
+   "aspect": "登录注册",
+   "sentiment": "negative",
+   "evidence": "想注销账号比登天还难",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A035",
+   "aspect": "隐私权限",
+   "sentiment": "negative",
+   "evidence": "不给通讯录权限就不让用",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A036",
+   "aspect": "稳定性闪退",
+   "sentiment": "negative",
+   "evidence": "偶尔闪退",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "A038",
+   "aspect": "隐私权限",
+   "sentiment": "negative",
+   "evidence": "隐私呢",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A038",
+   "aspect": "登录注册",
+   "sentiment": "negative",
+   "evidence": "注册就要绑手机号",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A039",
+   "aspect": "内容质量",
+   "sentiment": "positive",
+   "evidence": "内容质量挺高",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A040",
+   "aspect": "内容质量",
+   "sentiment": "positive",
+   "evidence": "内容不错",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A040",
+   "aspect": "广告体验",
+   "sentiment": "neutral",
+   "evidence": "但广告越来越多了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A041",
+   "aspect": "会员付费",
+   "sentiment": "negative",
+   "evidence": "会员有点贵",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A041",
+   "aspect": "性能卡顿",
+   "sentiment": "negative",
+   "evidence": "开了个月卡试试",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A042",
+   "aspect": "界面设计",
+   "sentiment": "negative",
+   "evidence": "界面中规中矩",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A043",
+   "aspect": "客服反馈",
+   "sentiment": "positive",
+   "evidence": "反馈问题后真的收到了修复更新",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A043",
+   "aspect": "版本更新",
+   "sentiment": "positive",
+   "evidence": "反馈问题后真的收到了修复更新",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A044",
+   "aspect": "登录注册",
+   "sentiment": "negative",
+   "evidence": "登录有时候收不到验证码",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A045",
+   "aspect": "内容更新",
+   "sentiment": "positive",
+   "evidence": "更新很勤快",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A045",
+   "aspect": "性能卡顿",
+   "sentiment": "positive",
+   "evidence": "更新很勤快",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A045",
+   "aspect": "内容质量",
+   "sentiment": "positive",
+   "evidence": "基本每周都有新内容",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "A046",
+   "aspect": "扣费退款",
+   "sentiment": "negative",
+   "evidence": "莫名其妙被自动续费扣了 68",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A046",
+   "aspect": "操作交互",
+   "sentiment": "negative",
+   "evidence": "退款入口藏得比什么都深",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "A046",
+   "aspect": "会员付费",
+   "sentiment": "negative",
+   "evidence": "莫名其妙被自动续费扣了 68",
+   "confidence": 0.45,
+   "urgency": "medium"
+  }
+ ],
+ "failed": []
+}

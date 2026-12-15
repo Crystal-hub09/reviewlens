@@ -5,27 +5,50 @@
       "name": "影视短评",
       "demo_csv": "data/demo/movie_reviews.csv",
       "golden_labels": "data/golden_labels.csv",
-      "description": "电影 / 剧集短评，适合影视宣发与内容口碑分析"
+      "description": "电影 / 剧集短评，适合影视宣发与内容口碑分析",
+      "demo_result": "data/demo/movie_result.json"
     },
     "ecommerce": {
       "name": "电商商品评论",
       "demo_csv": "data/demo/ecommerce_reviews.csv",
       "golden_labels": null,
-      "description": "商品评价，适合电商运营与售后改进"
+      "description": "商品评价，适合电商运营与售后改进",
+      "demo_result": "data/demo/ecommerce_result.json"
     },
     "app": {
       "name": "APP 用户反馈",
       "demo_csv": "data/demo/app_reviews.csv",
       "golden_labels": null,
-      "description": "应用商店 / 社区反馈，适合产品与研发优先排期"
+      "description": "应用商店 / 社区反馈，适合产品与研发优先排期",
+      "demo_result": "data/demo/app_result.json"
     }
   },
   "canonical_fields": [
-    {"key": "content", "label": "评论内容", "required": true},
-    {"key": "date", "label": "评论时间", "required": false},
-    {"key": "rating", "label": "评分（1-5）", "required": false},
-    {"key": "likes", "label": "点赞数", "required": false},
-    {"key": "review_id", "label": "评论ID", "required": false}
+    {
+      "key": "content",
+      "label": "评论内容",
+      "required": true
+    },
+    {
+      "key": "date",
+      "label": "评论时间",
+      "required": false
+    },
+    {
+      "key": "rating",
+      "label": "评分（1-5）",
+      "required": false
+    },
+    {
+      "key": "likes",
+      "label": "点赞数",
+      "required": false
+    },
+    {
+      "key": "review_id",
+      "label": "评论ID",
+      "required": false
+    }
   ],
   "demo_field_mapping": {
     "content": "content",
