@@ -550,7 +550,7 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
         kw_inp.fill("节奏")
         kw_inp.press("Enter")
         pg.wait_for_timeout(2600)
-        cap("命中 5 / 66 条：主题排行、负面痛点、摘要表与原文同步过滤，图表标注「当前筛选口径」", 1100)
+        cap("命中 7 / 99 条：主题排行、负面痛点、摘要表与原文同步过滤，图表标注「当前筛选口径」", 1100)
         open_l5(pg)
         wheel_to_text(pg, "原文依据与评论明细", offset=110, duration_ms=1400, steps=22)
         pg.wait_for_timeout(300)
@@ -563,7 +563,7 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
         pg.wait_for_timeout(300)
 
         # 全局筛选联动：环形图图例 → 过滤全页
-        cap("点击环形图「负向」图例 → 全局筛选情感：命中 17 / 66，主题排行、痛点、摘要表与原文同步过滤", 450)
+        cap("点击环形图「负向」图例 → 全局筛选情感：命中 27 / 99，主题排行、痛点、摘要表与原文同步过滤", 450)
         pg.locator('.st-key-pie_leg_negative button').first.click()
         pg.wait_for_timeout(2200)
         scroll_text_to_top(pg, "高频观点摘要", offset=130)
@@ -571,7 +571,7 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
         cap("筛选标签可单个移除或一键清除；情感占比与趋势保持全量口径并在图注中注明", 950)
         pg.locator('.st-key-chip_clear_all button').first.click()
         pg.wait_for_timeout(300)
-        cap("清除后恢复 66 / 66 条", 750)
+        cap("清除后恢复 99 / 99 条", 750)
         pg.wait_for_timeout(450)
 
         # KPI 卡片点击：平滑滚动 + 高亮

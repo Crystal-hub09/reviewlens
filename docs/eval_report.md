@@ -1,6 +1,6 @@
 # 人工评测集评测报告
 
-> 生成时间：2026-12-15 22:09 ｜ 复现命令：`python scripts/eval_report.py`
+> 生成时间：2026-12-16 17:23 ｜ 复现命令：`python scripts/eval_report.py`
 
 ## 评测设置
 

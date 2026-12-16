@@ -210,10 +210,10 @@ def test_run_analysis_rule_mode_returns_full_payload(tmp_path):
     )
     meta = payload["meta"]
     assert meta["mode"] == "rule" and meta["model"] == "rule-engine"
-    assert meta["n_valid"] == len(clean) == meta["n_raw"] == 46
+    assert meta["n_valid"] == len(clean) == meta["n_raw"] == 99
     assert payload["failed"] == []
-    assert progress[-1] == (46, 46, 0)
-    assert len(payload["reviews"]) == 46 and len(payload["aspects"]) > 30
+    assert progress[-1] == (99, 99, 0)
+    assert len(payload["reviews"]) == 99 and len(payload["aspects"]) > 30
     assert storage.recent_runs("app")[0]["run_id"] == meta["run_id"]
 
 

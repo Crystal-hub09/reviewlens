@@ -31,17 +31,17 @@ def _movie_analysis(mode="three", top_n=10):
 def test_sentiment_rates_three_and_two_class():
     three = _movie_analysis("three")
     k = three["kpis"]
-    assert k["n_valid"] == 66
-    assert k["positive"] + k["neutral"] + k["negative"] == 66
-    assert k["good_rate"] == round(k["positive"] / 66 * 100, 1)
+    assert k["n_valid"] == 99
+    assert k["positive"] + k["neutral"] + k["negative"] == 99
+    assert k["good_rate"] == round(k["positive"] / 99 * 100, 1)
     assert three["sentiment"]["labels"] == ["正向", "中性", "负向"]
 
     two = _movie_analysis("two")
     k2 = two["kpis"]
     assert k2["good_count"] == k2["positive"] + k2["neutral"]
-    assert k2["good_rate"] == round((k2["positive"] + k2["neutral"]) / 66 * 100, 1)
+    assert k2["good_rate"] == round((k2["positive"] + k2["neutral"]) / 99 * 100, 1)
     assert two["sentiment"]["labels"] == ["好评", "差评"]
-    assert two["sentiment"]["counts"][0] + two["sentiment"]["counts"][1] == 66
+    assert two["sentiment"]["counts"][0] + two["sentiment"]["counts"][1] == 99
 
 
 def test_theme_counts_are_distinct_reviews_and_top_n_is_truncation_only():
@@ -54,7 +54,7 @@ def test_theme_counts_are_distinct_reviews_and_top_n_is_truncation_only():
     payload = load_demo_result("movie")
     for theme in a10["themes"]:
         assert theme["mentions"] == len(set(theme["mentions_ids"]))
-        assert theme["mentions"] <= 66
+        assert theme["mentions"] <= 99
         assert theme["positive"] + theme["neutral"] + theme["negative"] == theme["mentions"]
     # 排序：提及数降序
     mentions = [t["mentions"] for t in a10["themes_top"]]
@@ -118,18 +118,24 @@ def test_anomaly_skipped_when_span_too_short():
 def test_qoq_requires_thirty_per_half():
     movie = _movie_analysis()
     assert movie["qoq"]["available"] is True
-    assert movie["qoq"]["n_before"] == 33 and movie["qoq"]["n_after"] == 33
+    assert movie["qoq"]["n_before"] >= 30 and movie["qoq"]["n_after"] >= 30
+    # 三个场景示例均已扩到 99 条，前后半段各 ≥ 30，环比均可用
     for key in ("ecommerce", "app"):
         a = analyze(load_demo_result(key))
-        assert a["qoq"]["available"] is False
-        assert "不足" in a["qoq"]["reason"] or "需" in a["qoq"]["reason"]
+        assert a["qoq"]["available"] is True
+    # 不足 60 条（每半段 < 30）仍应不可用：用真实示例切出前 40 条
+    small = dict(load_demo_result("movie"))
+    small["reviews"] = load_demo_result("movie")["reviews"][:40]
+    s = analyze(small)
+    assert s["qoq"]["available"] is False
+    assert "不足" in s["qoq"]["reason"] or "需" in s["qoq"]["reason"]
 
 
 def test_efficiency_uses_thirty_seconds_per_review():
     a = _movie_analysis()
     eff = a["kpis"]["efficiency"]
-    assert eff["n"] == 66
-    assert eff["manual_seconds"] == 66 * 30
+    assert eff["n"] == 99
+    assert eff["manual_seconds"] == 99 * 30
     assert eff["actual_seconds"] >= 0.01
     assert eff["multiple"] == round(eff["manual_seconds"] / eff["actual_seconds"], 1)
     assert format_seconds(1980) == "33 分 0 秒"
@@ -153,7 +159,7 @@ def test_missing_dates_hides_trend_but_keeps_other_metrics():
     assert a["trend"]["available"] is False
     assert "时间" in a["trend"]["reason"]
     assert a["qoq"]["available"] is False
-    assert a["kpis"]["n_valid"] == 66
+    assert a["kpis"]["n_valid"] == 99
 
 
 # ---------------------------------------------------------------------------
@@ -180,13 +186,13 @@ def test_app_dashboard_has_four_charts_and_drilldown():
     assert len(at.exception) == 0
     assert len(at.get("plotly_chart")) == 4
     tab_labels = [t.label for t in at.tabs]
-    assert tab_labels[:2] == ["故事逻辑", "节奏"] and len(tab_labels) >= 5  # 原文依据横向主题页签
+    assert tab_labels[:2] == ["故事逻辑", "画面特效"] and len(tab_labels) >= 5  # 原文依据横向主题页签
     assert any("异常预警" in w.value for w in at.warning)
     assert at.get_by_key("dash_sentiment").value == "全部"
     assert at.get_by_key("dash_topic").value == "全部主题"
     assert len(_summary_topics(at)) == 10  # 高频观点摘要表（纯前端交互 HTML）
     kpi = _kpi_html(at)
-    assert '有效评论数</span><span class="rl-kpi-value">66<small>条</small>' in kpi
+    assert '有效评论数</span><span class="rl-kpi-value">99<small>条</small>' in kpi
     assert 'data-scroll="sec_sentiment"' in kpi and 'data-scroll="sec_drilldown"' in kpi
     down_keys = [getattr(d, "key", None) for d in at.get("download_button")]
     assert "dl_filtered_csv" in down_keys and "dl_filtered_xlsx" in down_keys
@@ -201,7 +207,7 @@ def test_app_global_filters_link_tables_and_tabs():
     at.get_by_key("dash_sentiment").set_value("负向").run()
     assert len(at.exception) == 0
     md = " ".join(m.value for m in at.markdown)
-    assert "命中 <b>17</b> / 66 条" in md
+    assert "命中 <b>27</b> / 99 条" in md
     assert [b.label for b in at.button if b.key == "chip_remove_senti"] == ["情感：负向 ✕"]
     assert _summary_topics(at) != topics_all
 
@@ -218,7 +224,7 @@ def test_app_global_filters_link_tables_and_tabs():
     assert at.session_state["drill_tabs"] == "故事逻辑"
     assert [b.label for b in at.button if b.key == "chip_remove_topic"] == ["主题：故事逻辑 ✕"]
     md = " ".join(m.value for m in at.markdown)
-    assert "命中 <b>11</b> / 66 条" in md
+    assert "命中 <b>18</b> / 99 条" in md
 
     # 4) 一键清除全部筛选
     at.get_by_key("chip_clear_all").click().run()
@@ -231,14 +237,18 @@ def test_app_global_filters_link_tables_and_tabs():
 
 def test_app_mode_banner_can_dismiss_and_returns_on_config_change():
     at = _app()
-    assert any("当前展示示例数据的预计算结果" in w.value for w in at.warning)
+    # v1.3.3：示例状态条改用自定义 HTML 承载，身份文案为「当前看的不是你的评论」
+    def _demo_notice(at):
+        return [m.value for m in at.markdown if "当前看的不是你的评论" in m.value]
+
+    assert _demo_notice(at)
     at.get_by_key("dismiss_mode_banner").click().run()
     assert len(at.exception) == 0
-    assert not any("当前展示示例数据的预计算结果" in w.value for w in at.warning)
+    assert not _demo_notice(at)
     # 切换侧栏配置后提示重新出现
     [r for r in at.radio if r.label == "情感分类粒度"][0].set_value("二分类（好评 / 差评）").run()
     assert len(at.exception) == 0
-    assert any("当前展示示例数据的预计算结果" in w.value for w in at.warning)
+    assert _demo_notice(at)
 
 
 def test_app_navigation_all_pages_render():
@@ -256,9 +266,9 @@ def test_app_import_cta_jumps_to_data_tab_with_upload_guide():
     assert [r for r in at.radio if r.label == "页面导航"][0].value == "数据导入"
     md = " ".join(m.value for m in at.markdown)
     assert "上传你的评论数据" in md
-    assert "当前看板：示例数据 · 66 条" in md
+    assert "当前看板：示例数据 · 99 条" in md
     assert "字段映射" in md and "已自动匹配 5 / 5" in md
-    assert "清洗检查" in md and "66 条全部有效" in md
+    assert "清洗检查" in md and "99 条全部有效" in md
     assert any(b.label.startswith("开始分析（") for b in at.button)
     assert any("模板" in d.label for d in at.get("download_button"))
 
@@ -271,7 +281,7 @@ def test_app_run_analysis_from_data_tab_jumps_to_dashboard():
     assert [r for r in at.radio if r.label == "页面导航"][0].value == "核心看板"
     assert any("规则降级" in w.value for w in at.warning)
     assert any("已重新分析示例数据" in w.value for w in at.success)
-    assert '有效评论数</span><span class="rl-kpi-value">66<small>条</small>' in _kpi_html(at)
+    assert '有效评论数</span><span class="rl-kpi-value">99<small>条</small>' in _kpi_html(at)
 
 
 def test_app_data_tab_pending_import_requires_confirm_and_can_cancel():
@@ -314,10 +324,10 @@ def test_app_param_switches_take_effect_without_llm():
     at = _app()
     [r for r in at.radio if r.label == "情感分类粒度"][0].set_value("二分类（好评 / 差评）").run()
     assert len(at.exception) == 0
-    assert '整体好评率</span><span class="rl-kpi-value">74.2%' in _kpi_html(at)  # (30+19)/66
+    assert '整体好评率</span><span class="rl-kpi-value">72.7%' in _kpi_html(at)  # (44+28)/99
     # 二分类下环形图图例与筛选项切换为 好评 / 差评
     legend_labels = [b.label for b in at.button if b.key and b.key.startswith("pie_leg_")]
-    assert legend_labels == ["好评 49 条 · 74.2%", "差评 17 条 · 25.8%"]
+    assert legend_labels == ["好评 72 条 · 72.7%", "差评 27 条 · 27.3%"]
 
     [s for s in at.selectbox if s.label == "主题展示数量"][0].set_value("5").run()
     assert len(at.exception) == 0
@@ -338,7 +348,7 @@ def test_app_weekly_report_and_markdown_export_work():
 
 def test_filter_payload_keyword_multi_token_and_sentiment():
     payload = load_demo_result("movie")
-    assert len(filter_payload(payload, sentiment_label="负向")["reviews"]) == 17
+    assert len(filter_payload(payload, sentiment_label="负向")["reviews"]) == 27
     token = "节奏"
     hits = filter_payload(payload, keyword=token)
     expected_ids = {str(r["review_id"]) for r in payload["reviews"] if match_keyword(str(r["content"]), token)}
@@ -377,7 +387,7 @@ def test_filter_payload_date_range_normalized_and_combined():
     assert len(swapped["reviews"]) == sum(1 for r in payload["reviews"] if dates[0] <= str(r.get("date")) <= dates[2])
     # 非法日期范围视为未启用
     bad = filter_payload(payload, date_range=("bad", "2026-12-01"))
-    assert len(bad["reviews"]) == 66
+    assert len(bad["reviews"]) == 99
     # 日期 + 情感 + 关键词叠加
     combo = filter_payload(payload, sentiment_label="正向", date_range=(dates[0], dates[3]), keyword="节奏")
     for r in combo["reviews"]:
@@ -394,7 +404,7 @@ def test_compare_periods_verdict_and_theme_deltas():
     cmp = compare_periods(payload, ranges["base"], ranges["current"])
     assert cmp["available"] is True
     assert cmp["base"]["n"] > 0 and cmp["current"]["n"] > 0
-    assert cmp["base"]["n"] + cmp["current"]["n"] <= 66
+    assert cmp["base"]["n"] + cmp["current"]["n"] <= 99
     assert cmp["delta_good_pp"] == round(cmp["current"]["good_rate"] - cmp["base"]["good_rate"], 1)
     assert cmp["delta_neg_pp"] == round(cmp["current"]["neg_rate"] - cmp["base"]["neg_rate"], 1)
     assert cmp["verdict"] in ("改善", "走弱", "基本持平")
@@ -414,12 +424,12 @@ def test_compare_periods_verdict_and_theme_deltas():
 def test_app_keyword_search_links_scope_and_highlights():
     payload = load_demo_result("movie")
     expected = sum(1 for r in payload["reviews"] if match_keyword(str(r["content"]), "节奏"))
-    assert 0 < expected < 66
+    assert 0 < expected < 99
     at = _app()
     at.get_by_key("dash_keyword").set_value("节奏").run()
     assert len(at.exception) == 0
     md = " ".join(m.value for m in at.markdown)
-    assert f"命中 <b>{expected}</b> / 66 条" in md
+    assert f"命中 <b>{expected}</b> / 99 条" in md
     assert [b.label for b in at.button if b.key == "chip_remove_keyword"] == ["关键词：节奏 ✕"]
     assert '<mark class="rl-kw">节奏</mark>' in md
 
@@ -433,7 +443,7 @@ def test_app_keyword_search_links_scope_and_highlights():
     assert len(at.exception) == 0
     assert at.get_by_key("dash_keyword").value == ""
     md = " ".join(m.value for m in at.markdown)
-    assert "命中 <b>66</b> / 66 条" in md
+    assert "命中 <b>99</b> / 99 条" in md
 
     # 筛选标签单独移除关键词
     at.get_by_key("dash_keyword").set_value("节奏").run()
@@ -441,7 +451,7 @@ def test_app_keyword_search_links_scope_and_highlights():
     assert len(at.exception) == 0
     assert at.get_by_key("dash_keyword").value == ""
     md = " ".join(m.value for m in at.markdown)
-    assert "命中 <b>66</b> / 66 条" in md
+    assert "命中 <b>99</b> / 99 条" in md
 
 
 def test_app_date_range_filter_and_period_compare():
@@ -457,7 +467,7 @@ def test_app_date_range_filter_and_period_compare():
     at.get_by_key("dash_date_range").set_value((d0, d2)).run()
     assert len(at.exception) == 0
     md = " ".join(m.value for m in at.markdown)
-    assert f"命中 <b>{expected}</b> / 66 条" in md
+    assert f"命中 <b>{expected}</b> / 99 条" in md
     chip_labels = [b.label for b in at.button if b.key == "chip_remove_date"]
     assert len(chip_labels) == 1 and chip_labels[0].startswith("时间：") and chip_labels[0].endswith("✕")
     assert any("当前筛选口径" in c.value for c in at.caption)
@@ -465,5 +475,5 @@ def test_app_date_range_filter_and_period_compare():
     at.get_by_key("chip_remove_date").click().run()
     assert len(at.exception) == 0
     md = " ".join(m.value for m in at.markdown)
-    assert "命中 <b>66</b> / 66 条" in md
+    assert "命中 <b>99</b> / 99 条" in md
     assert not [b for b in at.button if b.key == "chip_remove_date"]

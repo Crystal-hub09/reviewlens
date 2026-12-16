@@ -1,18 +1,18 @@
 {
  "meta": {
-  "run_id": "movie-20261215213630-caac",
+  "run_id": "movie-20261216172252-2477",
   "scenario": "movie",
   "mode": "rule",
   "model": "rule-engine",
   "prompt_version": "v1.0",
-  "created_at": "2026-12-15T21:36:30",
+  "created_at": "2026-12-16T17:22:52",
   "source": "demo",
-  "n_raw": 66,
-  "n_valid": 66,
+  "n_raw": 99,
+  "n_valid": 99,
   "n_skipped": 0,
   "n_cache_hits": 0,
-  "n_aspects": 85,
-  "duration_s": 1.06,
+  "n_aspects": 117,
+  "duration_s": 1.69,
   "params": {
    "sentiment_mode": "three",
    "top_n": 10
@@ -26,8 +26,8 @@
   },
   "precomputed": true,
   "clean_report": {
-   "raw_rows": 66,
-   "kept": 66,
+   "raw_rows": 99,
+   "kept": 99,
    "dropped_empty": 0,
    "dropped_too_short": 0,
    "dropped_duplicate": 0,
@@ -697,6 +697,336 @@
    "overall_sentiment": "neutral",
    "confidence": 0.5,
    "summary": "排片少就算了"
+  },
+  {
+   "review_id": "M067",
+   "content": "带娃去看的，孩子看得目不转睛，比动画片还吸引人。",
+   "date": "2026-11-27",
+   "rating": 5.0,
+   "likes": 81,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "带娃去看的"
+  },
+  {
+   "review_id": "M068",
+   "content": "结尾那个长镜头真的绝了，看完在座位上坐了好久。",
+   "date": "2026-11-26",
+   "rating": 5.0,
+   "likes": 158,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "结尾那个长镜头真的绝了"
+  },
+  {
+   "review_id": "M069",
+   "content": "台词写得太好了，好几句都想记下来。",
+   "date": "2026-11-29",
+   "rating": 5.0,
+   "likes": 139,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "台词写得太好了"
+  },
+  {
+   "review_id": "M070",
+   "content": "演员的眼神戏太有层次，一个表情能读出三层意思。",
+   "date": "2026-11-24",
+   "rating": 5.0,
+   "likes": 98,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "演员的眼神戏太有层次"
+  },
+  {
+   "review_id": "M071",
+   "content": "配乐全程在线，情绪被推着走，散场了还在回味。",
+   "date": "2026-11-29",
+   "rating": 5.0,
+   "likes": 136,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "配乐全程在线"
+  },
+  {
+   "review_id": "M072",
+   "content": "改编很克制，没有乱加戏，书粉可以放心看。",
+   "date": "2026-11-28",
+   "rating": 4.0,
+   "likes": 24,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "改编很克制"
+  },
+  {
+   "review_id": "M073",
+   "content": "画面每一帧都能当壁纸，美术组太用心了。",
+   "date": "2026-12-01",
+   "rating": 5.0,
+   "likes": 44,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "画面每一帧都能当壁纸"
+  },
+  {
+   "review_id": "M074",
+   "content": "笑点很自然，全场都在笑，氛围特别好。",
+   "date": "2026-11-30",
+   "rating": 5.0,
+   "likes": 86,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "笑点很自然"
+  },
+  {
+   "review_id": "M075",
+   "content": "故事简单但讲得真诚，比很多大片都打动人。",
+   "date": "2026-11-28",
+   "rating": 4.0,
+   "likes": 145,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "故事简单但讲得真诚"
+  },
+  {
+   "review_id": "M076",
+   "content": "悬疑部分设计得很巧，一路猜到最后都没猜对。",
+   "date": "2026-12-06",
+   "rating": 5.0,
+   "likes": 106,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "悬疑部分设计得很巧"
+  },
+  {
+   "review_id": "M077",
+   "content": "选角真的绝了，主角往那一站就是那个人。",
+   "date": "2026-11-26",
+   "rating": 5.0,
+   "likes": 6,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "选角真的绝了"
+  },
+  {
+   "review_id": "M078",
+   "content": "节奏把握得刚好，两个小时一点不觉得长。",
+   "date": "2026-12-01",
+   "rating": 5.0,
+   "likes": 11,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "节奏把握得刚好"
+  },
+  {
+   "review_id": "M079",
+   "content": "看完想二刷，很多细节第一遍没注意到。",
+   "date": "2026-12-01",
+   "rating": 5.0,
+   "likes": 141,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "看完想二刷"
+  },
+  {
+   "review_id": "M080",
+   "content": "这个价位能有这种质量，真的很良心。",
+   "date": "2026-11-26",
+   "rating": 4.0,
+   "likes": 177,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "这个价位能有这种质量"
+  },
+  {
+   "review_id": "M081",
+   "content": "画面挺美，故事偏简单，看个氛围吧。",
+   "date": "2026-11-29",
+   "rating": 3.0,
+   "likes": 190,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "画面挺美"
+  },
+  {
+   "review_id": "M082",
+   "content": "演员演技在线，但剧本后半段有点垮。",
+   "date": "2026-12-04",
+   "rating": 3.0,
+   "likes": 263,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "演员演技在线"
+  },
+  {
+   "review_id": "M083",
+   "content": "中规中矩，不难看也没什么记忆点。",
+   "date": "2026-11-26",
+   "rating": 3.0,
+   "likes": 313,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "中规中矩"
+  },
+  {
+   "review_id": "M084",
+   "content": "前半段惊艳，后半段有点高开低走。",
+   "date": "2026-12-05",
+   "rating": 3.0,
+   "likes": 102,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "前半段惊艳"
+  },
+  {
+   "review_id": "M085",
+   "content": "改编幅度有点大，没看过原著的应该更享受。",
+   "date": "2026-12-02",
+   "rating": 3.0,
+   "likes": 63,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "改编幅度有点大"
+  },
+  {
+   "review_id": "M086",
+   "content": "情感戏挺动人，但节奏稍微慢了点。",
+   "date": "2026-12-01",
+   "rating": 3.0,
+   "likes": 105,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "情感戏挺动人"
+  },
+  {
+   "review_id": "M087",
+   "content": "特效够用，剧情比较套路，消遣看看。",
+   "date": "2026-11-28",
+   "rating": 3.0,
+   "likes": 13,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "特效够用"
+  },
+  {
+   "review_id": "M088",
+   "content": "朋友推荐来的，期望有点高，实际还行。",
+   "date": "2026-11-24",
+   "rating": 3.0,
+   "likes": 232,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "朋友推荐来的"
+  },
+  {
+   "review_id": "M089",
+   "content": "票价偏贵，内容对得起一半价钱吧。",
+   "date": "2026-12-07",
+   "rating": 3.0,
+   "likes": 101,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "票价偏贵"
+  },
+  {
+   "review_id": "M090",
+   "content": "剧情逻辑完全不通，好几处硬伤圆不回来。",
+   "date": "2026-11-25",
+   "rating": 2.0,
+   "likes": 24,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "剧情逻辑完全不通"
+  },
+  {
+   "review_id": "M091",
+   "content": "演员全程一个表情，看得我尴尬症都犯了。",
+   "date": "2026-11-29",
+   "rating": 1.0,
+   "likes": 258,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "演员全程一个表情"
+  },
+  {
+   "review_id": "M092",
+   "content": "结局莫名其妙，感觉编剧自己都没想好怎么收。",
+   "date": "2026-12-02",
+   "rating": 1.0,
+   "likes": 105,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "结局莫名其妙"
+  },
+  {
+   "review_id": "M093",
+   "content": "特效五毛，那个大场面做得像游戏CG。",
+   "date": "2026-12-07",
+   "rating": 1.0,
+   "likes": 307,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "特效五毛"
+  },
+  {
+   "review_id": "M094",
+   "content": "台词尴尬到脚趾抠地，全程快进看的。",
+   "date": "2026-12-03",
+   "rating": 2.0,
+   "likes": 160,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "台词尴尬到脚趾抠地"
+  },
+  {
+   "review_id": "M095",
+   "content": "拖沓得要命，一小时能讲完的事硬拖两小时。",
+   "date": "2026-12-02",
+   "rating": 2.0,
+   "likes": 276,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "拖沓得要命"
+  },
+  {
+   "review_id": "M096",
+   "content": "营销吹上天，实际空洞无物，浪费票钱。",
+   "date": "2026-11-28",
+   "rating": 1.0,
+   "likes": 145,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "营销吹上天"
+  },
+  {
+   "review_id": "M097",
+   "content": "配乐喧宾夺主，吵得头疼。",
+   "date": "2026-11-28",
+   "rating": 2.0,
+   "likes": 91,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "配乐喧宾夺主"
+  },
+  {
+   "review_id": "M098",
+   "content": "故事老套，反转全在预料之中，毫无惊喜。",
+   "date": "2026-12-02",
+   "rating": 2.0,
+   "likes": 99,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "故事老套"
+  },
+  {
+   "review_id": "M099",
+   "content": "看完就后悔，这种片子居然能上映。",
+   "date": "2026-11-26",
+   "rating": 1.0,
+   "likes": 101,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "看完就后悔"
   }
  ],
  "aspects": [
@@ -1379,6 +1709,262 @@
    "evidence": "排片少就算了",
    "confidence": 0.45,
    "urgency": "low"
+  },
+  {
+   "review_id": "M068",
+   "aspect": "结局",
+   "sentiment": "positive",
+   "evidence": "结尾那个长镜头真的绝了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M068",
+   "aspect": "画面特效",
+   "sentiment": "positive",
+   "evidence": "结尾那个长镜头真的绝了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M069",
+   "aspect": "台词",
+   "sentiment": "positive",
+   "evidence": "台词写得太好了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M071",
+   "aspect": "配乐音效",
+   "sentiment": "positive",
+   "evidence": "配乐全程在线",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M072",
+   "aspect": "改编还原",
+   "sentiment": "positive",
+   "evidence": "改编很克制",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M073",
+   "aspect": "画面特效",
+   "sentiment": "positive",
+   "evidence": "画面每一帧都能当壁纸",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M073",
+   "aspect": "服化道美术",
+   "sentiment": "positive",
+   "evidence": "美术组太用心了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M074",
+   "aspect": "氛围紧张",
+   "sentiment": "positive",
+   "evidence": "氛围特别好",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M075",
+   "aspect": "故事逻辑",
+   "sentiment": "positive",
+   "evidence": "故事简单但讲得真诚",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M075",
+   "aspect": "情绪共鸣",
+   "sentiment": "positive",
+   "evidence": "比很多大片都打动人",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M076",
+   "aspect": "氛围紧张",
+   "sentiment": "positive",
+   "evidence": "悬疑部分设计得很巧",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M077",
+   "aspect": "角色选角",
+   "sentiment": "positive",
+   "evidence": "选角真的绝了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M078",
+   "aspect": "节奏",
+   "sentiment": "positive",
+   "evidence": "节奏把握得刚好",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M081",
+   "aspect": "故事逻辑",
+   "sentiment": "neutral",
+   "evidence": "故事偏简单",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M081",
+   "aspect": "画面特效",
+   "sentiment": "neutral",
+   "evidence": "画面挺美",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M081",
+   "aspect": "氛围紧张",
+   "sentiment": "neutral",
+   "evidence": "看个氛围吧",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M082",
+   "aspect": "故事逻辑",
+   "sentiment": "neutral",
+   "evidence": "但剧本后半段有点垮",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M082",
+   "aspect": "演员演技",
+   "sentiment": "positive",
+   "evidence": "演员演技在线",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M085",
+   "aspect": "改编还原",
+   "sentiment": "neutral",
+   "evidence": "没看过原著的应该更享受",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M086",
+   "aspect": "节奏",
+   "sentiment": "neutral",
+   "evidence": "但节奏稍微慢了点",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M087",
+   "aspect": "故事逻辑",
+   "sentiment": "negative",
+   "evidence": "剧情比较套路",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "M087",
+   "aspect": "画面特效",
+   "sentiment": "neutral",
+   "evidence": "特效够用",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M089",
+   "aspect": "票价排片",
+   "sentiment": "neutral",
+   "evidence": "票价偏贵",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "M090",
+   "aspect": "故事逻辑",
+   "sentiment": "negative",
+   "evidence": "剧情逻辑完全不通",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "M092",
+   "aspect": "故事逻辑",
+   "sentiment": "negative",
+   "evidence": "感觉编剧自己都没想好怎么收",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "M092",
+   "aspect": "结局",
+   "sentiment": "negative",
+   "evidence": "结局莫名其妙",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "M093",
+   "aspect": "画面特效",
+   "sentiment": "negative",
+   "evidence": "特效五毛",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "M094",
+   "aspect": "台词",
+   "sentiment": "negative",
+   "evidence": "台词尴尬到脚趾抠地",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "M095",
+   "aspect": "节奏",
+   "sentiment": "negative",
+   "evidence": "拖沓得要命",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "M096",
+   "aspect": "营销预期",
+   "sentiment": "negative",
+   "evidence": "营销吹上天",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "M097",
+   "aspect": "配乐音效",
+   "sentiment": "negative",
+   "evidence": "配乐喧宾夺主",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "M098",
+   "aspect": "故事逻辑",
+   "sentiment": "negative",
+   "evidence": "故事老套",
+   "confidence": 0.45,
+   "urgency": "medium"
   }
  ],
  "failed": []

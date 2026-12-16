@@ -31,7 +31,7 @@ from plotly.subplots import make_subplots
 # 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
 # 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
 # ---------------------------------------------------------------------------
-_BUILD_TAG = "1.3.2"
+_BUILD_TAG = "1.3.3"
 _LOCAL_MODULES = (
     "analytics",
     "calibration",
@@ -522,23 +522,27 @@ def _build_report(analysis: dict | None, payload: dict | None) -> str:
 
 
 def _mode_banner(analysis: dict) -> None:
-    """规则降级 / 预计算示例必须明确标注，避免把规则结果误认为大模型结果；可关闭，切换配置后复现。"""
+    """数据来源身份 + 运行模式分层标注（v1.3.3）。
+
+    - 示例数据：用 info 蓝状态条明确「不是你的评论」，给「导入我的数据」动作，
+      规则降级说明降为次级；配置了 Key（LLM 模式）时仍保留身份提示，只把次级说明改成大模型。
+    - 用户数据（上传 / 粘贴）：只在规则降级时提示非大模型结果。
+    - 大模型全部失败切规则：保留红色 error 强提示。
+    关闭仅对当前「场景 + 运行 + 参数」组合生效，切换配置后复现。
+    """
     meta = analysis["meta"]
-    if meta.get("mode") == "llm":
-        return
     if meta.get("fallback_from") == "llm":
         st.error(
             f"大模型调用全部失败（{meta.get('llm_failure_count', analysis['kpis']['n_skipped'])} 条均未成功），"
             "已自动切换为规则降级模式并展示规则结果；请检查 LLM_API_KEY / 网络 / 模型名后重新分析。"
         )
         return
-    if st.session_state.get("result_source") == "demo_precomputed":
-        text = (
-            "当前展示示例数据的预计算结果，由规则降级引擎生成（未配置 LLM_API_KEY），非大模型结果。"
-            "配置 Key 后在「数据导入」点击「开始分析」即可切换为大模型抽取。"
-        )
-    else:
-        text = "当前为规则降级模式（未配置 LLM_API_KEY），非大模型抽取结果；规则模式置信度上限 0.5。"
+
+    is_demo = st.session_state.get("result_source") == "demo_precomputed"
+    is_llm = meta.get("mode") == "llm"
+    # 用户数据 + 大模型模式：无需任何提示
+    if not is_demo and is_llm:
+        return
 
     # 关闭仅对当前「场景 + 运行 + 参数」组合生效；切换配置 / 重新分析会复现
     banner_key = (
@@ -547,13 +551,30 @@ def _mode_banner(analysis: dict) -> None:
     )
     if st.session_state.get("_banner_dismissed_key") == banner_key:
         return
-    b_col, x_col = st.columns([1, 0.06], vertical_alignment="center", gap="small")
-    with b_col:
-        st.warning(text)
-    with x_col:
-        if st.button("×", key="dismiss_mode_banner", help="关闭提示（切换场景 / 参数或重新分析后会再次显示）"):
-            st.session_state["_banner_dismissed_key"] = banner_key
-            st.rerun()
+
+    if is_demo:
+        scenario_key = str(st.session_state.get("scenario_key", "demo"))
+        scenario_name = SCENARIOS.get(scenario_key, {}).get("name", scenario_key)
+        n_rows = int(meta.get("clean_report", {}).get("kept", analysis["kpis"]["n_valid"]))
+        c_body, c_act, c_x = st.columns([1, 0.16, 0.045], vertical_alignment="center", gap="small")
+        with c_body:
+            with st.container(key="demo_state", border=True):
+                st.markdown(
+                    ui.demo_notice_html(n_rows=n_rows, scenario_name=scenario_name),
+                    unsafe_allow_html=True,
+                )
+        with c_act:
+            if st.button("导入我的数据", key="demo_banner_import", use_container_width=True):
+                _go(NAV_DATA)
+                st.rerun()
+        with c_x:
+            if st.button("×", key="dismiss_mode_banner", help="关闭提示（切换场景 / 参数或重新分析后会再次显示）"):
+                st.session_state["_banner_dismissed_key"] = banner_key
+                st.rerun()
+        return
+
+    # 用户数据 + 规则降级：简短提示，非大模型结果
+    st.warning("当前为规则降级模式（未配置 LLM_API_KEY），非大模型抽取结果；规则模式置信度上限 0.5。")
 
 
 def _fmt_pct(value: float) -> str:

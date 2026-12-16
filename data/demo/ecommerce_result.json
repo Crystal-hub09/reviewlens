@@ -1,18 +1,18 @@
 {
  "meta": {
-  "run_id": "ecommerce-20261215213630-ebe9",
+  "run_id": "ecommerce-20261216172252-d072",
   "scenario": "ecommerce",
   "mode": "rule",
   "model": "rule-engine",
   "prompt_version": "v1.0",
-  "created_at": "2026-12-15T21:36:30",
+  "created_at": "2026-12-16T17:22:52",
   "source": "demo",
-  "n_raw": 49,
-  "n_valid": 49,
+  "n_raw": 99,
+  "n_valid": 99,
   "n_skipped": 0,
   "n_cache_hits": 0,
-  "n_aspects": 66,
-  "duration_s": 0.0,
+  "n_aspects": 124,
+  "duration_s": 0.01,
   "params": {
    "sentiment_mode": "three",
    "top_n": 10
@@ -26,8 +26,8 @@
   },
   "precomputed": true,
   "clean_report": {
-   "raw_rows": 49,
-   "kept": 49,
+   "raw_rows": 99,
+   "kept": 99,
    "dropped_empty": 0,
    "dropped_too_short": 0,
    "dropped_duplicate": 0,
@@ -527,6 +527,506 @@
    "overall_sentiment": "negative",
    "confidence": 0.5,
    "summary": "用了两次就坏了"
+  },
+  {
+   "review_id": "E050",
+   "content": "面料柔软亲肤，洗了三次还是很舒服。",
+   "date": "2026-12-03",
+   "rating": 5.0,
+   "likes": 20,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "面料柔软亲肤"
+  },
+  {
+   "review_id": "E051",
+   "content": "尺寸刚好，按尺码表买的很准。",
+   "date": "2026-11-29",
+   "rating": 5.0,
+   "likes": 53,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "尺寸刚好"
+  },
+  {
+   "review_id": "E052",
+   "content": "颜色和图片一模一样，没有色差。",
+   "date": "2026-11-29",
+   "rating": 5.0,
+   "likes": 164,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "颜色和图片一模一样"
+  },
+  {
+   "review_id": "E053",
+   "content": "包装特别用心，气泡膜裹了好几层。",
+   "date": "2026-12-01",
+   "rating": 5.0,
+   "likes": 165,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "包装特别用心"
+  },
+  {
+   "review_id": "E054",
+   "content": "物流第二天就到了，速度快得惊喜。",
+   "date": "2026-11-27",
+   "rating": 5.0,
+   "likes": 16,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "物流第二天就到了"
+  },
+  {
+   "review_id": "E055",
+   "content": "客服回复很快，问题一次就解决了。",
+   "date": "2026-12-04",
+   "rating": 5.0,
+   "likes": 28,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "客服回复很快"
+  },
+  {
+   "review_id": "E056",
+   "content": "功能齐全，日常完全够用。",
+   "date": "2026-11-27",
+   "rating": 5.0,
+   "likes": 149,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "功能齐全"
+  },
+  {
+   "review_id": "E057",
+   "content": "性价比真的高，这个价格没对手。",
+   "date": "2026-11-24",
+   "rating": 5.0,
+   "likes": 66,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "性价比真的高"
+  },
+  {
+   "review_id": "E058",
+   "content": "第二次回购了，品质依旧稳定。",
+   "date": "2026-11-29",
+   "rating": 5.0,
+   "likes": 150,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "第二次回购了"
+  },
+  {
+   "review_id": "E059",
+   "content": "做工精细，走线很整齐，没有线头。",
+   "date": "2026-12-04",
+   "rating": 5.0,
+   "likes": 134,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "做工精细"
+  },
+  {
+   "review_id": "E060",
+   "content": "送人的，包装很上档次，朋友很喜欢。",
+   "date": "2026-11-28",
+   "rating": 5.0,
+   "likes": 55,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "送人的"
+  },
+  {
+   "review_id": "E061",
+   "content": "使用起来很简单，老人也能快速上手。",
+   "date": "2026-12-05",
+   "rating": 4.0,
+   "likes": 156,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "使用起来很简单"
+  },
+  {
+   "review_id": "E062",
+   "content": "赠品很实用，不是那种凑数的东西。",
+   "date": "2026-11-26",
+   "rating": 4.0,
+   "likes": 71,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "赠品很实用"
+  },
+  {
+   "review_id": "E063",
+   "content": "活动价买的，比平时便宜不少。",
+   "date": "2026-12-06",
+   "rating": 4.0,
+   "likes": 67,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "活动价买的"
+  },
+  {
+   "review_id": "E064",
+   "content": "质量比预期好，会推荐给朋友。",
+   "date": "2026-12-05",
+   "rating": 5.0,
+   "likes": 78,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "质量比预期好"
+  },
+  {
+   "review_id": "E065",
+   "content": "发货很快，当天就出库了。",
+   "date": "2026-11-27",
+   "rating": 5.0,
+   "likes": 29,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "发货很快"
+  },
+  {
+   "review_id": "E066",
+   "content": "细节处理到位，边角都打磨得很圆润。",
+   "date": "2026-12-01",
+   "rating": 5.0,
+   "likes": 94,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "细节处理到位"
+  },
+  {
+   "review_id": "E067",
+   "content": "用了两周，没有出现任何问题。",
+   "date": "2026-12-05",
+   "rating": 5.0,
+   "likes": 36,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "用了两周"
+  },
+  {
+   "review_id": "E068",
+   "content": "说明书很清楚，安装十分钟搞定。",
+   "date": "2026-11-28",
+   "rating": 4.0,
+   "likes": 22,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "说明书很清楚"
+  },
+  {
+   "review_id": "E069",
+   "content": "客服态度很好，耐心解答了我的问题。",
+   "date": "2026-11-28",
+   "rating": 5.0,
+   "likes": 136,
+   "overall_sentiment": "positive",
+   "confidence": 0.5,
+   "summary": "客服态度很好"
+  },
+  {
+   "review_id": "E070",
+   "content": "东西还行，就是包装有点简单。",
+   "date": "2026-12-06",
+   "rating": 3.0,
+   "likes": 96,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "东西还行"
+  },
+  {
+   "review_id": "E071",
+   "content": "质量和价格匹配，中规中矩。",
+   "date": "2026-11-25",
+   "rating": 3.0,
+   "likes": 286,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "质量和价格匹配"
+  },
+  {
+   "review_id": "E072",
+   "content": "功能基本够用，但没什么惊喜。",
+   "date": "2026-11-30",
+   "rating": 3.0,
+   "likes": 119,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "功能基本够用"
+  },
+  {
+   "review_id": "E073",
+   "content": "颜色和图片略有差异，能接受。",
+   "date": "2026-11-30",
+   "rating": 3.0,
+   "likes": 275,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "颜色和图片略有差异"
+  },
+  {
+   "review_id": "E074",
+   "content": "物流速度一般，三天才到。",
+   "date": "2026-12-07",
+   "rating": 3.0,
+   "likes": 286,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "物流速度一般"
+  },
+  {
+   "review_id": "E075",
+   "content": "尺码稍微偏大一点，建议看评论买。",
+   "date": "2026-11-29",
+   "rating": 3.0,
+   "likes": 317,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "尺码稍微偏大一点"
+  },
+  {
+   "review_id": "E076",
+   "content": "客服回复有点慢，但最后解决了。",
+   "date": "2026-12-04",
+   "rating": 3.0,
+   "likes": 192,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "客服回复有点慢"
+  },
+  {
+   "review_id": "E077",
+   "content": "用了几天还没看出明显效果。",
+   "date": "2026-11-27",
+   "rating": 3.0,
+   "likes": 18,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "用了几天还没看出明显效果"
+  },
+  {
+   "review_id": "E078",
+   "content": "性价比一般，同价位还有别的选择。",
+   "date": "2026-12-04",
+   "rating": 3.0,
+   "likes": 287,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "性价比一般"
+  },
+  {
+   "review_id": "E079",
+   "content": "包装完好，东西本身没毛病。",
+   "date": "2026-12-03",
+   "rating": 3.0,
+   "likes": 138,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "包装完好"
+  },
+  {
+   "review_id": "E080",
+   "content": "功能都有，操作逻辑需要适应一下。",
+   "date": "2026-11-28",
+   "rating": 3.0,
+   "likes": 146,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "功能都有"
+  },
+  {
+   "review_id": "E081",
+   "content": "活动价买的，感觉还行吧。",
+   "date": "2026-12-06",
+   "rating": 3.0,
+   "likes": 58,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "活动价买的"
+  },
+  {
+   "review_id": "E082",
+   "content": "送人还可以，自己用觉得一般。",
+   "date": "2026-12-04",
+   "rating": 3.0,
+   "likes": 150,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "送人还可以"
+  },
+  {
+   "review_id": "E083",
+   "content": "整体还行，就是说明书太简单。",
+   "date": "2026-11-28",
+   "rating": 3.0,
+   "likes": 220,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "整体还行"
+  },
+  {
+   "review_id": "E084",
+   "content": "发货速度正常，包装中规中矩。",
+   "date": "2026-12-07",
+   "rating": 3.0,
+   "likes": 140,
+   "overall_sentiment": "neutral",
+   "confidence": 0.5,
+   "summary": "发货速度正常"
+  },
+  {
+   "review_id": "E085",
+   "content": "包装破损严重，盒子都压变形了，里面的东西也磕了。",
+   "date": "2026-12-06",
+   "rating": 1.0,
+   "likes": 167,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "包装破损严重"
+  },
+  {
+   "review_id": "E086",
+   "content": "退换货太麻烦，客服一直拖着不给处理。",
+   "date": "2026-12-07",
+   "rating": 1.0,
+   "likes": 305,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "退换货太麻烦"
+  },
+  {
+   "review_id": "E087",
+   "content": "用了三天就坏了，质量太差。",
+   "date": "2026-12-03",
+   "rating": 1.0,
+   "likes": 241,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "用了三天就坏了"
+  },
+  {
+   "review_id": "E088",
+   "content": "功能根本不稳定，老是自动关机。",
+   "date": "2026-12-07",
+   "rating": 2.0,
+   "likes": 125,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "功能根本不稳定"
+  },
+  {
+   "review_id": "E089",
+   "content": "色差严重，和图片完全不是一个颜色。",
+   "date": "2026-11-26",
+   "rating": 1.0,
+   "likes": 306,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "色差严重"
+  },
+  {
+   "review_id": "E090",
+   "content": "客服态度差，问什么都爱答不理。",
+   "date": "2026-11-24",
+   "rating": 2.0,
+   "likes": 70,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "客服态度差"
+  },
+  {
+   "review_id": "E091",
+   "content": "物流慢得离谱，一周才收到。",
+   "date": "2026-11-29",
+   "rating": 2.0,
+   "likes": 191,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "物流慢得离谱"
+  },
+  {
+   "review_id": "E092",
+   "content": "尺寸严重不符，标注的完全不准。",
+   "date": "2026-11-24",
+   "rating": 2.0,
+   "likes": 142,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "尺寸严重不符"
+  },
+  {
+   "review_id": "E093",
+   "content": "退回去还要自己承担运费，太坑了。",
+   "date": "2026-12-03",
+   "rating": 1.0,
+   "likes": 199,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "退回去还要自己承担运费"
+  },
+  {
+   "review_id": "E094",
+   "content": "收到就是旧的，明显被人退过。",
+   "date": "2026-11-25",
+   "rating": 1.0,
+   "likes": 167,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "收到就是旧的"
+  },
+  {
+   "review_id": "E095",
+   "content": "味道很大，散了好几天还有。",
+   "date": "2026-12-05",
+   "rating": 2.0,
+   "likes": 239,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "味道很大"
+  },
+  {
+   "review_id": "E096",
+   "content": "用了一次就出问题，做工太差。",
+   "date": "2026-12-04",
+   "rating": 1.0,
+   "likes": 203,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "用了一次就出问题"
+  },
+  {
+   "review_id": "E097",
+   "content": "优惠券用不了，客服说系统问题不解决。",
+   "date": "2026-11-29",
+   "rating": 2.0,
+   "likes": 227,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "优惠券用不了"
+  },
+  {
+   "review_id": "E098",
+   "content": "包装太简陋，收到时都散架了。",
+   "date": "2026-11-24",
+   "rating": 2.0,
+   "likes": 134,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "包装太简陋"
+  },
+  {
+   "review_id": "E099",
+   "content": "申请退货被拒，说影响二次销售，太扯了。",
+   "date": "2026-12-06",
+   "rating": 1.0,
+   "likes": 270,
+   "overall_sentiment": "negative",
+   "confidence": 0.5,
+   "summary": "申请退货被拒"
   }
  ],
  "aspects": [
@@ -1055,6 +1555,470 @@
    "aspect": "客服售后",
    "sentiment": "negative",
    "evidence": "联系客服还说是人为的",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E050",
+   "aspect": "质量做工",
+   "sentiment": "positive",
+   "evidence": "面料柔软亲肤",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E051",
+   "aspect": "尺寸规格",
+   "sentiment": "positive",
+   "evidence": "按尺码表买的很准",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E052",
+   "aspect": "外观颜值",
+   "sentiment": "positive",
+   "evidence": "颜色和图片一模一样",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E053",
+   "aspect": "商品包装",
+   "sentiment": "negative",
+   "evidence": "包装特别用心",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E055",
+   "aspect": "客服售后",
+   "sentiment": "positive",
+   "evidence": "客服回复很快",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E056",
+   "aspect": "功能性能",
+   "sentiment": "positive",
+   "evidence": "功能齐全",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E057",
+   "aspect": "价格性价比",
+   "sentiment": "positive",
+   "evidence": "这个价格没对手",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E058",
+   "aspect": "质量做工",
+   "sentiment": "positive",
+   "evidence": "品质依旧稳定",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E058",
+   "aspect": "使用效果",
+   "sentiment": "positive",
+   "evidence": "第二次回购了",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E059",
+   "aspect": "质量做工",
+   "sentiment": "positive",
+   "evidence": "做工精细",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E060",
+   "aspect": "商品包装",
+   "sentiment": "positive",
+   "evidence": "包装很上档次",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E061",
+   "aspect": "功能性能",
+   "sentiment": "positive",
+   "evidence": "使用起来很简单",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E062",
+   "aspect": "优惠活动",
+   "sentiment": "positive",
+   "evidence": "赠品很实用",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E063",
+   "aspect": "优惠活动",
+   "sentiment": "positive",
+   "evidence": "活动价买的",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E063",
+   "aspect": "价格性价比",
+   "sentiment": "positive",
+   "evidence": "比平时便宜不少",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E064",
+   "aspect": "质量做工",
+   "sentiment": "positive",
+   "evidence": "质量比预期好",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E065",
+   "aspect": "发货速度",
+   "sentiment": "positive",
+   "evidence": "发货很快",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E067",
+   "aspect": "使用效果",
+   "sentiment": "positive",
+   "evidence": "用了两周",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E068",
+   "aspect": "功能性能",
+   "sentiment": "positive",
+   "evidence": "说明书很清楚",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E069",
+   "aspect": "客服售后",
+   "sentiment": "positive",
+   "evidence": "客服态度很好",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E069",
+   "aspect": "商家态度",
+   "sentiment": "positive",
+   "evidence": "客服态度很好",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E070",
+   "aspect": "功能性能",
+   "sentiment": "neutral",
+   "evidence": "就是包装有点简单",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E070",
+   "aspect": "商品包装",
+   "sentiment": "neutral",
+   "evidence": "就是包装有点简单",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E071",
+   "aspect": "质量做工",
+   "sentiment": "neutral",
+   "evidence": "质量和价格匹配",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E071",
+   "aspect": "价格性价比",
+   "sentiment": "neutral",
+   "evidence": "质量和价格匹配",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E072",
+   "aspect": "功能性能",
+   "sentiment": "neutral",
+   "evidence": "功能基本够用",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E073",
+   "aspect": "外观颜值",
+   "sentiment": "neutral",
+   "evidence": "颜色和图片略有差异",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E075",
+   "aspect": "尺寸规格",
+   "sentiment": "negative",
+   "evidence": "尺码稍微偏大一点",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E076",
+   "aspect": "客服售后",
+   "sentiment": "neutral",
+   "evidence": "客服回复有点慢",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E077",
+   "aspect": "使用效果",
+   "sentiment": "neutral",
+   "evidence": "用了几天还没看出明显效果",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E077",
+   "aspect": "发货速度",
+   "sentiment": "neutral",
+   "evidence": "用了几天还没看出明显效果",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E078",
+   "aspect": "价格性价比",
+   "sentiment": "negative",
+   "evidence": "性价比一般",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E079",
+   "aspect": "商品包装",
+   "sentiment": "neutral",
+   "evidence": "包装完好",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E080",
+   "aspect": "功能性能",
+   "sentiment": "neutral",
+   "evidence": "功能都有",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E081",
+   "aspect": "优惠活动",
+   "sentiment": "neutral",
+   "evidence": "活动价买的",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E082",
+   "aspect": "商品包装",
+   "sentiment": "neutral",
+   "evidence": "送人还可以",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E083",
+   "aspect": "功能性能",
+   "sentiment": "neutral",
+   "evidence": "就是说明书太简单",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E084",
+   "aspect": "发货速度",
+   "sentiment": "neutral",
+   "evidence": "发货速度正常",
+   "confidence": 0.45,
+   "urgency": "low"
+  },
+  {
+   "review_id": "E084",
+   "aspect": "商品包装",
+   "sentiment": "negative",
+   "evidence": "包装中规中矩",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E085",
+   "aspect": "商品包装",
+   "sentiment": "negative",
+   "evidence": "包装破损严重",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E085",
+   "aspect": "包装破损",
+   "sentiment": "negative",
+   "evidence": "包装破损严重",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E086",
+   "aspect": "退换货",
+   "sentiment": "negative",
+   "evidence": "退换货太麻烦",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E086",
+   "aspect": "客服售后",
+   "sentiment": "negative",
+   "evidence": "客服一直拖着不给处理",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E087",
+   "aspect": "质量做工",
+   "sentiment": "negative",
+   "evidence": "质量太差",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "E087",
+   "aspect": "使用效果",
+   "sentiment": "negative",
+   "evidence": "用了三天就坏了",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "E088",
+   "aspect": "功能性能",
+   "sentiment": "negative",
+   "evidence": "功能根本不稳定",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E089",
+   "aspect": "外观颜值",
+   "sentiment": "negative",
+   "evidence": "和图片完全不是一个颜色",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E090",
+   "aspect": "客服售后",
+   "sentiment": "negative",
+   "evidence": "客服态度差",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E090",
+   "aspect": "商家态度",
+   "sentiment": "negative",
+   "evidence": "客服态度差",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E091",
+   "aspect": "发货速度",
+   "sentiment": "negative",
+   "evidence": "物流慢得离谱",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "E092",
+   "aspect": "尺寸规格",
+   "sentiment": "negative",
+   "evidence": "尺寸严重不符",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E095",
+   "aspect": "发货速度",
+   "sentiment": "negative",
+   "evidence": "散了好几天还有",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E096",
+   "aspect": "质量做工",
+   "sentiment": "negative",
+   "evidence": "做工太差",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "E096",
+   "aspect": "使用效果",
+   "sentiment": "negative",
+   "evidence": "用了一次就出问题",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "E097",
+   "aspect": "优惠活动",
+   "sentiment": "negative",
+   "evidence": "优惠券用不了",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "E097",
+   "aspect": "客服售后",
+   "sentiment": "negative",
+   "evidence": "客服说系统问题不解决",
+   "confidence": 0.45,
+   "urgency": "high"
+  },
+  {
+   "review_id": "E098",
+   "aspect": "商品包装",
+   "sentiment": "negative",
+   "evidence": "包装太简陋",
+   "confidence": 0.45,
+   "urgency": "medium"
+  },
+  {
+   "review_id": "E099",
+   "aspect": "退换货",
+   "sentiment": "negative",
+   "evidence": "申请退货被拒",
    "confidence": 0.45,
    "urgency": "medium"
   }

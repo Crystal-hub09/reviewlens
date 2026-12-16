@@ -208,6 +208,28 @@ div[data-testid="stElementContainer"]:has(iframe[title="rl-ux-bridge"]) { displa
 .st-key-dismiss_mode_banner button:hover { background: #F1F5F9 !important; color: #1F2937 !important; }
 .st-key-dismiss_mode_banner button p { font-size: 16px !important; line-height: 1 !important; }
 
+/* ---------- 示例数据状态条（v1.3.3）---------- */
+/* st.container(border=True) 承载：容器底色与边框走 info 蓝，内容里的徽章 / 标题 / 次级说明分层 */
+.st-key-demo_state {
+  background: #EFF6FF !important; border: 1px solid #BFDBFE !important;
+  border-left: 3px solid #2563EB !important; border-radius: 10px !important;
+  padding: 9px 14px !important;
+}
+.st-key-demo_state [data-testid="stMarkdownContainer"] { margin: 0 !important; }
+.rl-demo-notice { display: block; }
+.rl-demo-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.rl-demo-badge {
+  display: inline-block; background: #2563EB; color: #FFFFFF; font-size: 12px; font-weight: 600;
+  padding: 2px 9px; border-radius: 999px; line-height: 1.7; flex: none;
+}
+.rl-demo-title { font-size: 14px; font-weight: 600; color: #1E3A8A !important; }
+.rl-demo-count { font-size: 12px; color: #64748B !important; margin-left: auto; }
+.rl-demo-sub { font-size: 12.5px; color: #475569 !important; line-height: 1.6; margin-top: 5px !important; }
+.st-key-demo_banner_import button {
+  min-height: 34px !important; height: 34px !important; font-size: 12.5px !important;
+  padding: 4px 12px !important; border-radius: 8px !important; white-space: nowrap !important;
+}
+
 /* ---------- 空状态 ---------- */
 .rl-empty {
   display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #FAFBFC;
@@ -1063,6 +1085,22 @@ def topic_drawer_html(detail: dict, keywords: list[str] | None = None) -> str:
         + (f'<div class="rl-drawer-section">负面典型原声</div>{neg_quotes}' if neg_quotes else "")
         + (f'<div class="rl-drawer-section">正向典型原声</div>{pos_quotes}' if pos_quotes else "")
         + f'<div class="rl-drawer-section">建议动作</div><div class="rl-drawer-action">{esc(detail.get("action", ""))}</div>'
+    )
+
+
+def demo_notice_html(*, n_rows: int, scenario_name: str) -> str:
+    """看板示例数据状态条：身份徽章 + 一句"不是你的数据" + 次级降级说明。
+    运行时由 st.warning 承载，故样式走 .rl-demo-notice 覆盖在 stAlert 之上。"""
+    return (
+        '<div class="rl-demo-notice">'
+        '<div class="rl-demo-top">'
+        '<span class="rl-demo-badge">示例数据</span>'
+        '<b class="rl-demo-title">当前看的不是你的评论</b>'
+        f'<span class="rl-demo-count">{esc(scenario_name)} · 内置 {int(n_rows)} 条合成示例</span>'
+        "</div>"
+        '<div class="rl-demo-sub">这是用于演示的内置数据，不代表你的真实口碑。'
+        '想看自己的数据，可上传 CSV / Excel 或直接粘贴评论。</div>'
+        "</div>"
     )
 
 

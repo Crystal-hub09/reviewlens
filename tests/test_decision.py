@@ -66,8 +66,8 @@ def test_rule_insight_brief_is_structured_and_uses_real_stats():
     tags = [b["tag"] for b in brief["bullets"]]
     assert "最高风险" in tags and "正向亮点" in tags and "业务建议" in tags
     text = " ".join(b["title"] + b["text"] for b in brief["bullets"])
-    assert "45.5%" in text  # 好评率来自当前统计
-    assert "66" in text
+    assert "44.4%" in text  # 好评率来自当前统计
+    assert "99" in text
     # 没有对比结果时仍输出 3–5 条
     plain = build_rule_insight_brief(analysis, payload, "movie")
     assert 3 <= len(plain["bullets"]) <= 5 and plain["alert"] is not None
@@ -91,7 +91,7 @@ def test_generate_insight_brief_llm_validates_structure_and_numbers():
     valid = {
         "alert": None,
         "bullets": [
-            {"tag": "口碑现状", "tone": "info", "title": "好评率 45.5%", "text": "共 66 条有效评论，负面占比 25.8%。"},
+            {"tag": "口碑现状", "tone": "info", "title": "好评率 44.4%", "text": "共 99 条有效评论，负面占比 27.3%。"},
             {"tag": "正向亮点", "tone": "good", "title": "演员演技获认可", "text": "演员演技正向 5 条，用户认可演技全程在线。"},
             {"tag": "业务建议", "tone": "action", "title": "优先处理台词问题", "text": "台词负面 3 条，建议制作团队核查台词交付标准。"},
         ],
@@ -101,7 +101,7 @@ def test_generate_insight_brief_llm_validates_structure_and_numbers():
 
     # 编造数字 → 回退规则洞察
     bad = {"alert": None, "bullets": [dict(b) for b in valid["bullets"]]}
-    bad["bullets"][0] = {"tag": "口碑现状", "tone": "info", "title": "好评率 45.5%", "text": "共 9999 条评论。"}
+    bad["bullets"][0] = {"tag": "口碑现状", "tone": "info", "title": "好评率 44.4%", "text": "共 9999 条评论。"}
     res_bad = generate_insight_brief(analysis, payload, _FakeClient(bad))
     assert res_bad["source"] == "rule_fallback" and "回退" in res_bad["warning"]
     assert "9999" not in str(res_bad["bullets"])

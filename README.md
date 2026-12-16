@@ -6,7 +6,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B.svg)](https://streamlit.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-97%20passed-brightgreen.svg)](#测试与评测)
-[![Status](https://img.shields.io/badge/status-v1.3.2-blue.svg)](#开发进度)
+[![Status](https://img.shields.io/badge/status-v1.3.3-blue.svg)](#开发进度)
 
 > 🎬 **演示视频（约 81 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)
 > ｜ 在线体验：[reviewlens.streamlit.app](https://reviewlens-xne7vpyvtgin4oklg5agse.streamlit.app/)（Streamlit Cloud；当前未配 LLM Key，以示例数据 + 规则降级模式演示）
@@ -15,7 +15,7 @@
 >
 > ![首屏滚动预览 GIF](docs/video/reviewlens-preview.gif)
 >
-> 当前处于 v1.3.2 导入操作条修复状态（tag `v1.3.2`，在线体验已上线；v1.3.1 为导入工作台重构，v1.3 为决策看板升级，v1.2 为分析闭环，v1.1 为交互升级，v1.0 为功能基线）：4 个功能区、批量抽取管线、评测、行动中心与 97 个 pytest 均已跑通；在 v1.3 按 **L1–L5 五级视觉分层**重排看板（洞察摘要 → 全局筛选 → KPI → 图表与周期对比 → 痛点业务优先级 → 摘要表 → 默认折叠的原文明细，洞察摘要并位于筛选条之前）与右侧主题洞察抽屉之上，把「导入数据 → 开始分析」重构为**单屏导入工作台**：拖放上传 → 原地绿色回执 → 字段映射 / 清洗检查自动识别摘要 → 操作条「开始分析」（默认紧随内容，仅内容超出一屏时吸底并避让 Streamlit Cloud 右下角「Manage app」浮钮），并新增「待分析 / 已生效」双状态与切页回顶；未配置 API Key 时全流程规则降级演示，并如实标注。
+> 当前处于 v1.3.3 示例标注与数据扩充状态（tag `v1.3.3`，在线体验已上线；v1.3.2 为操作条按需吸底，v1.3.1 为导入工作台重构，v1.3 为决策看板升级，v1.2 为分析闭环，v1.1 为交互升级，v1.0 为功能基线）：4 个功能区、批量抽取管线、评测、行动中心与 97 个 pytest 均已跑通；在 v1.3 按 **L1–L5 五级视觉分层**重排看板（洞察摘要 → 全局筛选 → KPI → 图表与周期对比 → 痛点业务优先级 → 摘要表 → 默认折叠的原文明细，洞察摘要并位于筛选条之前）与右侧主题洞察抽屉之上，把「导入数据 → 开始分析」重构为**单屏导入工作台**：拖放上传 → 原地绿色回执 → 字段映射 / 清洗检查自动识别摘要 → 操作条「开始分析」（默认紧随内容，仅内容超出一屏时吸底并避让 Streamlit Cloud 右下角「Manage app」浮钮），并新增「待分析 / 已生效」双状态与切页回顶；未配置 API Key 时全流程规则降级演示，并如实标注。
 
 ## 这是什么
 
@@ -50,9 +50,9 @@
 | ![质量校验](docs/images/09-confusion-sample.png) | ![现场抽标](docs/images/10-live-label.png) |
 | **AI 行动中心**：一键生成口碑周报 | **痛点话术 + 完整 Markdown 报告导出** |
 | ![口碑周报](docs/images/12-weekly-report.png) | ![话术与报告](docs/images/14-report-preview.png) |
-| **全局筛选联动**：点环形图「负向」→ 命中 17/66 + 筛选标签，图表与表格同步过滤 | **表格交互**：按负面数排序 + 行内展开原文片段（带复制按钮） |
+| **全局筛选联动**：点环形图「负向」→ 命中 27/99 + 筛选标签，图表与表格同步过滤 | **表格交互**：按负面数排序 + 行内展开原文片段（带复制按钮） |
 | ![筛选联动](docs/images/15-dashboard-filtered.png) | ![表格交互](docs/images/16-summary-table-interaction.png) |
-| **关键词搜索**：输入「节奏」→ 命中 5/66、筛选标签可单个 × 清除 | **原文高亮**：搜索词蓝色、主题证据黄色，按主题页签分页浏览 |
+| **关键词搜索**：输入「节奏」→ 命中 7/99、筛选标签可单个 × 清除 | **原文高亮**：搜索词蓝色、主题证据黄色，按主题页签分页浏览 |
 | ![关键词搜索](docs/images/17-keyword-search.png) | ![关键词高亮](docs/images/18-keyword-highlight.png) |
 | **周期对比**：当前期 vs 基准期，自动判定走弱 / 改善 / 持平并列出变化主题 | **人工校准**：修正 AI 误判情感 / 主题 → 全局重算 + 导出 JSONL 样本 |
 | ![周期对比](docs/images/19-period-compare.png) | ![人工校准](docs/images/20-manual-calibration.png) |
@@ -78,7 +78,7 @@
 | **AI 行动中心** | 口碑周报（4 段结构，可复制 Markdown 源码）；改进任务清单（按 `priority_score` 降序，状态可改并持久化到 SQLite，导出 CSV）；痛点内容生成（客服回复话术 / 产品优化需求描述 / 用户安抚文案，带引用评论 ID）；完整 Markdown 报告导出（含数据附录与周期对比结论） |
 | **全局配置** | 左侧栏：情感粒度（三分类 / 二分类）、主题展示数量（TOP5 / 10 / 20，只做展示截断不重跑 LLM）、口径说明（折叠分组）；侧栏可折叠（右上角按钮收起，释放主区宽度）；顶栏：场景预设、数据来源与运行模式徽标、导出报告 |
 
-## 交互与前端工程亮点（v1.1–v1.3.2）
+## 交互与前端工程亮点（v1.1–v1.3.3）
 
 Streamlit 原生交互有限，本项目的看板交互层是专门做的「在 Streamlit 上补前端能力」的工程实践，面试时可重点讲：
 
@@ -97,6 +97,7 @@ Streamlit 原生交互有限，本项目的看板交互层是专门做的「在 
   - **L3 业务分级优先级**：`decision.classify_business_tier` 按场景固定映射 + 关键词兜底划分「阻断型 / 体验型 / 建议型」，`prioritize_pains` 输出带分级、原声、建议动作的决策列表；痛点条形图 TOP1 实色、其余透明化，hover 显示业务分级。
   - **右侧主题洞察抽屉**：Streamlit 无原生抽屉，用 `st.container(key="drawer_panel")` + CSS `position: fixed; right:18px; top:84px; width:380px` 实现浮层（≤900px 自动改为底部面板），点击主题条形 / 痛点条形 / 优先级项打开，切换主题或清空筛选自动收起。
   - **L4/L5 视觉降噪**：摘要表正向浅绿 / 负面浅红行底色 + hover 高亮；原文依据整体折叠进 `expander` 默认收起，阅读顺序固定「结论 → 指标 → 图表 → 优先级 → 表 → 明细」，全局筛选条置顶为唯一高频入口。
+- **v1.3.3 示例数据状态条**：未导入时看板顶部用 info 蓝状态条把「身份」与「运行模式」拆开——蓝色「示例数据」徽章 + 加粗「当前看的不是你的评论」+「内置 99 条合成示例」+ 次级说明，右侧就近「导入我的数据」按钮直达工作台；配置 LLM Key 后仍保留身份徽章（旧版遇 LLM 模式直接 return，示例身份消失），大模型全部失败切规则仍用红色强提示；三场景示例统一 99 条，追加评论用独立 seed 只加在末尾，原有行与 ID 逐字不变，60 条人工评测集继续对齐。
 - **v1.3.1 单屏导入工作台与吸底操作条**：Streamlit 原生上传组件不支持改文案，用 `::before / ::after` 把 dropzone 改写成中文拖放卡、隐藏原生说明并把按钮改为「选择文件」；上传 / 粘贴成功后用 `.rl-import-flag.is-uploaded` 让拖放卡原地隐藏、换成绿色回执；「开始分析」所在操作条默认在文档流内紧随内容（v1.3.2 起，避免一屏内离内容太远）；仅当主区内容超出一屏（展开明细 / 矮窗口）时才由 `__rlPlaceDock()` 加 `.is-fixed` 吸底（`sticky` 在 Streamlit 竖向 flex 容器内不生效）：先还原动态 `padding-bottom` 估算回到文档流后的总高度再判断（避免收起明细后 padding 把页面撑高导致永远吸底），吸底时按主区 `getBoundingClientRect()` 对齐 left / width 并查找顶层文档中右下角的「Manage app」浮钮自动抬升避让；桥接 iframe 每次重跑会重建，故观察器 / resize / 600ms 定时器每次注入都重新注册；切页回顶由 `__rlAfterRender('scrollTop')`（40 / 200 / 480ms 多次置顶）+ `MutationObserver` 兜底；上传 / 粘贴只进入「待分析」态，点「开始分析」才替换看板并给出成功提示。
 - **安全**：所有模型与用户文本经 `ui.esc()` 转义；关键词与证据高亮统一走 `ui.highlight_text()` 单次扫描，先转义再包裹 `<mark>`。
 
@@ -341,7 +342,7 @@ python scripts/capture_assets.py --url http://localhost:8512 --mode all   # shot
 
 - [x] 60–90 秒演示视频（带中文字幕）：`docs/video/reviewlens-demo.mp4`（80.8 秒，6.1 MB）
 - [x] 首屏截图、全页长图、24 张界面截图与预览 GIF 入 `docs/images/`、`docs/video/`
-- [x] README 内嵌截图与视频入口；Release Notes：`docs/release_notes_v1.0.0.md`、`v1.1.0.md`、`v1.2.0.md`、`v1.3.0.md`、`v1.3.1.md`、`v1.3.2.md`
+- [x] README 内嵌截图与视频入口；Release Notes：`docs/release_notes_v1.0.0.md`、`v1.1.0.md`、`v1.2.0.md`、`v1.3.0.md`、`v1.3.1.md`、`v1.3.2.md`、`v1.3.3.md`
 - [x] 推送 GitHub，并在仓库 About 填写简介与 Topics：`streamlit`, `llm`, `prompt-engineering`, `sentiment-analysis`, `aspect-based-sentiment`, `data-analysis`, `ai-application`, `python` 等
 - [x] Streamlit Cloud 部署并回填在线体验链接到本 README 顶部：https://reviewlens-xne7vpyvtgin4oklg5agse.streamlit.app/
 - [x] GitHub Actions CI 通过（`.github/workflows/ci.yml`：安装依赖 → `compileall` 语法校验 → 明文密钥扫描 → `pytest`；部署依赖 Streamlit Cloud 绑定 `main` 自动重新部署，Actions 中不保存部署密钥）
@@ -351,6 +352,7 @@ python scripts/capture_assets.py --url http://localhost:8512 --mode all   # shot
 - [x] Release v1.3.0 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.3.0（tag `v1.3.0`）
 - [x] Release v1.3.1 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.3.1（tag `v1.3.1`，导入工作台重构）
 - [x] Release v1.3.2 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.3.2（tag `v1.3.2`，操作条按需吸底 + 避让云端浮钮）
+- [x] Release v1.3.3 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.3.3（tag `v1.3.3`，示例数据状态条 + 三场景示例 99 条）
 
 ## 目录结构
 
@@ -385,10 +387,10 @@ reviewlens/
 │  ├─ eval_report.py         # 生成 docs/eval_report.md
 │  └─ capture_assets.py      # 用 Playwright + 本机 Edge 自动生成 24 张截图、预览 GIF 与演示视频
 ├─ docs/
-│  ├─ PRD.md                 # 产品需求、口径、Prompt 设计、排期（唯一口径来源，v2.4）
+│  ├─ PRD.md                 # 产品需求、口径、Prompt 设计、排期（唯一口径来源，v2.5）
 │  ├─ eval_report.md         # 可复现评测报告
 │  ├─ test_reviews_movie.csv # 95 条影视短评测试 CSV（覆盖关键词 / 时间范围 / 周期对比 / 校准）
-│  ├─ release_notes_v1.0.0.md ~ release_notes_v1.3.2.md # Release Notes
+│  ├─ release_notes_v1.0.0.md ~ release_notes_v1.3.3.md # Release Notes
 │  ├─ images/                # 24 张界面截图（1440×900，含全页长图；17–21 为 v1.2，22–24 为 v1.3；05–07 / 21 已按 v1.3.1 / v1.3.2 重拍）
 │  └─ video/                 # reviewlens-demo.mp4（80.8s，H.264）、reviewlens-preview.gif、timings.json
 ├─ tests/                    # 97 个 pytest 用例（离线，含 18 个 AppTest + 10 个 ui.py 单测 + 7 个 decision 用例）
@@ -412,6 +414,7 @@ reviewlens/
 - [x] **v1.3 决策看板改造** L1 智能洞察摘要（规则 / LLM + 数字核验）、L2 KPI 徽章、L3 负面痛点业务分级优先级（阻断型 > 体验型 > 建议型 + 原声 + 建议动作 + TOP1 高亮）、L4 摘要表行底色与 hover、L5 原文依据默认折叠、右侧主题洞察抽屉、筛选条置顶与阅读顺序重排；新增 `decision.py` 与 7 个测试（共 95 个）；CI 增加语法校验与密钥扫描
 - [x] **v1.3.1 导入体验重构** 页签更名「数据导入」；单屏导入工作台（中文拖放卡 / 原地绿色回执 / 字段映射与清洗检查折叠摘要 / 吸底「开始分析」/ 缺必填禁用）；「待分析 / 已生效」双状态与取消；切页回顶；看板 L1 洞察摘要移至筛选条之前；新增 2 个 AppTest（共 97 个）；重拍截图与文档同步；`BUILD_TAG` 升至 `1.3.1`
 - [x] **v1.3.2 操作条按需吸底** 默认紧随内容（1440×900 空态 792–850，零滚动）；仅内容超出一屏（展开明细 / 矮窗口）时吸底并动态补 `padding-bottom`；吸底时识别并避让 Streamlit Cloud 右下角「Manage app」浮钮（bottom 10 → 58px）；修复重跑后桥接脚本定时器失效；重拍截图、PRD v2.4 / README / Release Notes 同步；`BUILD_TAG` 升至 `1.3.2`
+- [x] **v1.3.3 示例标注与数据扩充** 看板示例数据状态条（身份徽章 + 导入动作 + 降级次级说明，LLM 模式保留身份）；三场景示例统一 99 条（保留原行与 ID，追加池独立 seed，评测集 60 条仍对齐、指标不变）；PRD v2.5 / README / Release Notes 同步；`BUILD_TAG` 升至 `1.3.3`
 
 ## 路线图（暂不做 / Backlog）
 

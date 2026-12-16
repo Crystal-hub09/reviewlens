@@ -228,7 +228,7 @@ def test_csv_exports_have_bom_and_expected_rows():
     assert a_bytes.startswith(b"\xef\xbb\xbf")
     r_df = pd.read_csv(pd.io.common.BytesIO(r_bytes))
     a_df = pd.read_csv(pd.io.common.BytesIO(a_bytes))
-    assert len(r_df) == 66 and len(a_df) == len(payload["aspects"])
+    assert len(r_df) == 99 and len(a_df) == len(payload["aspects"])
     assert {"评论ID", "AI情感", "主题", "证据片段"} <= set(r_df.columns)
 
 

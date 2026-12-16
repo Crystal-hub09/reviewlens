@@ -109,7 +109,7 @@ def test_app_manual_calibration_updates_analysis_and_exports(tmp_path):
     # 看板按校正结果重算：有效评论数不变，情感分布变化
     base_analysis = analyze(load_demo_result("movie"))
     eff_analysis = at.session_state["_analysis"]
-    assert eff_analysis["kpis"]["n_valid"] == base_analysis["kpis"]["n_valid"] == 66
+    assert eff_analysis["kpis"]["n_valid"] == base_analysis["kpis"]["n_valid"] == 99
     assert eff_analysis["kpis"][new_key] == base_analysis["kpis"][new_key] + 1
 
     # 撤销校准后恢复原始统计
