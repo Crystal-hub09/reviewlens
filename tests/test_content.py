@@ -292,3 +292,25 @@ def test_markdown_report_contains_all_sections_and_appendix():
     # 报告中的数字必须来自统计（没有明显异常大数）
     big = [int(n) for n in re.findall(r"\b(\d{4,})\b", md)]
     assert all(n in {2026, 1980} or n >= 20261215 for n in big)
+
+
+def test_cache_self_heal_list_covers_every_local_module():
+    """Cloud 热进程缓存自愈：app._LOCAL_MODULES 必须覆盖根目录所有本地模块（除入口 app.py）。"""
+    import ast
+    from pathlib import Path
+
+    from config import BUILD_TAG
+
+    root = Path(__file__).resolve().parents[1]
+    app_src = (root / "app.py").read_text(encoding="utf-8")
+    tree = ast.parse(app_src)
+    values = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name = node.targets[0].id
+            if name in {"_LOCAL_MODULES", "_BUILD_TAG"}:
+                values[name] = ast.literal_eval(node.value)
+    local_modules = set(values["_LOCAL_MODULES"])
+    expected = {p.stem for p in root.glob("*.py")} - {"app"}
+    assert local_modules == expected, f"缓存自愈清单缺失/多余：{expected ^ local_modules}"
+    assert values["_BUILD_TAG"] == BUILD_TAG
