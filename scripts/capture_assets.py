@@ -541,6 +541,7 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
         cap("ReviewLens · 口碑透镜 —— AI 用户口碑评论洞察工作台（Python + Streamlit + LLM API + SQLite）", 1400)
         # 看板总览
         cap("首屏核心看板：可点击 KPI 卡片 / 全局筛选条（情感 · 主题 · 关键词 · 时间）/ 环比与异常预警 / 四张交互图", 400)
+        cap("顶部蓝色状态条明确标注「示例数据 · 当前看的不是你的评论」，一键直达数据导入工作台", 900)
         wheel_to(pg, 660, 1600)
         pg.wait_for_timeout(600)
 
@@ -599,7 +600,7 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
         pg.wait_for_timeout(850)
 
         # 数据导入工作台：上传 / 粘贴 → 自动识别 → 吸底「开始分析」
-        cap("数据导入：单屏工作台 —— 上传 CSV / Excel 或粘贴文本，字段映射与清洗结果自动识别，主操作「开始分析」始终吸底可见", 400)
+        cap("数据导入：单屏工作台 —— 上传 CSV / Excel 或粘贴文本，字段映射与清洗结果自动识别，「开始分析」紧随内容、溢出时自动吸底", 400)
         click_nav(pg, "数据导入")
         pg.wait_for_timeout(550)
         pg.locator(".st-key-import_paste_toggle button").first.click()

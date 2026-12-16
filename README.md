@@ -8,7 +8,7 @@
 [![Tests](https://img.shields.io/badge/tests-97%20passed-brightgreen.svg)](#测试与评测)
 [![Status](https://img.shields.io/badge/status-v1.3.3-blue.svg)](#开发进度)
 
-> 🎬 **演示视频（约 81 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)
+> 🎬 **演示视频（约 81 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4（v1.3.3 重录，89.5 秒，含示例数据状态条与 99 条口径）](docs/video/reviewlens-demo.mp4)
 > ｜ 在线体验：[reviewlens.streamlit.app](https://reviewlens-xne7vpyvtgin4oklg5agse.streamlit.app/)（Streamlit Cloud；当前未配 LLM Key，以示例数据 + 规则降级模式演示）
 >
 > ![首屏看板](docs/images/01-dashboard.png)
