@@ -17,12 +17,13 @@ from __future__ import annotations
 
 import hashlib
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from typing import Any, Callable
 
 import pandas as pd
 
-from config import PROMPT_VERSION, batch_size, get_llm_config, taxonomy_tag_names
+from config import PROMPT_VERSION, batch_size, get_llm_config, llm_concurrency, taxonomy_tag_names
 from fallback import analyze_review_rule
 from llm_client import LLMClient, LLMError, Usage
 from prompts import build_extraction_messages
@@ -118,6 +119,16 @@ def _call_extraction(client: Any, scenario_key: str, batch: list[tuple[str, str]
     return payload
 
 
+def _call_batch_safe(client: Any, scenario_key: str, batch: list[tuple[str, str]]) -> tuple[Any, str | None]:
+    """并发批次的调用包装：把异常转成 (None, 原因)，不中断其他批次。"""
+    try:
+        return _call_extraction(client, scenario_key, batch), None
+    except LLMError as err:
+        return None, str(err)
+    except Exception as err:  # noqa: BLE001 - 单批异常不拖垮整个分析
+        return None, f"{type(err).__name__}: {str(err)[:160]}"
+
+
 def _usage_delta(before: dict, after: dict) -> dict:
     keys = ("calls", "retries", "failures", "prompt_tokens", "completion_tokens")
     return {k: max(0, int(after.get(k, 0)) - int(before.get(k, 0))) for k in keys}
@@ -208,22 +219,59 @@ def run_analysis(
         done = cache_hits
         progress_cb(done, total, 0, "命中缓存" if cache_hits else "开始调用大模型")
 
-        # ---- 2) 分批调用 ----
+        # ---- 2) 分批调用（按 LLM_CONCURRENCY 并发，结果按原始批次顺序合并） ----
         bs = batch_size()
-        retry_items: list[tuple[tuple[str, str, str, Any], str]] = []
-        for start in range(0, len(pending), bs):
-            chunk = pending[start : start + bs]
-            batch = [(rid, content) for rid, content, _key, _row in chunk]
-            batch_map: dict[str, dict] = {}
-            batch_err: str | None = None
-            try:
-                payload = _call_extraction(client, scenario_key, batch)
-                batch_map = _extract_batch_map(payload, batch)
-                if not batch_map:
-                    batch_err = "模型返回中没有任何可用结果"
-            except LLMError as err:
-                batch_err = str(err)
+        chunks = [pending[start : start + bs] for start in range(0, len(pending), bs)]
+        batch_results: dict[int, tuple[Any, str | None]] = {}
+        if chunks:
+            workers = min(llm_concurrency(), len(chunks))
+            if workers <= 1:
+                for idx, chunk in enumerate(chunks):
+                    batch = [(rid, content) for rid, content, _key, _row in chunk]
+                    t_batch = time.perf_counter()
+                    batch_results[idx] = _call_batch_safe(client, scenario_key, batch)
+                    done = min(total, cache_hits + sum(len(c) for c in chunks[: idx + 1]))
+                    progress_cb(
+                        done, total, 0,
+                        f"LLM 批量抽取（第 {idx + 1}/{len(chunks)} 批 · {len(chunk)} 条 · 用时 {time.perf_counter() - t_batch:.1f}s）",
+                    )
+            else:
+                progress_cb(
+                    cache_hits, total, 0,
+                    f"正在并行调用大模型（{len(chunks)} 批 · 每批 ≤{bs} 条 · {workers} 并发 · 已命中缓存 {cache_hits} 条）",
+                )
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    future_to_idx = {}
+                    for idx, chunk in enumerate(chunks):
+                        batch = [(rid, content) for rid, content, _key, _row in chunk]
+                        future_to_idx[pool.submit(_call_batch_safe, client, scenario_key, batch)] = idx
+                    finished_batches = 0
+                    finished_items = 0
+                    for fut in as_completed(future_to_idx):
+                        idx = future_to_idx[fut]
+                        try:
+                            batch_results[idx] = fut.result()
+                        except Exception as err:  # pragma: no cover - 兜底
+                            batch_results[idx] = (None, f"批次调用异常（{type(err).__name__}: {str(err)[:120]}）")
+                        finished_batches += 1
+                        finished_items += len(chunks[idx])
+                        done = min(total, cache_hits + finished_items)
+                        progress_cb(
+                            done, total, 0,
+                            f"LLM 批量抽取（完成 {finished_batches}/{len(chunks)} 批 · 已用 {time.perf_counter() - t0:.0f}s）",
+                        )
+        done = min(total, cache_hits + len(pending))
 
+        retry_items: list[tuple[tuple[str, str, str, Any], str]] = []
+        for idx, chunk in enumerate(chunks):
+            payload, batch_err = batch_results.get(idx, (None, "批次未返回结果"))
+            batch_map = (
+                _extract_batch_map(payload, [(rid, content) for rid, content, _k, _r in chunk])
+                if payload is not None
+                else {}
+            )
+            if batch_err is None and not batch_map:
+                batch_err = "模型返回中没有任何可用结果"
             for item in chunk:
                 rid, content, key, row = item
                 if batch_err is not None:
@@ -241,9 +289,6 @@ def run_analysis(
                     retry_items.append((item, f"结构校验失败（{err}）"))
                     continue
                 accept(row, norm, key)
-
-            done = cache_hits + min(start + len(chunk), len(pending))
-            progress_cb(done, total, 0, "LLM 批量抽取")
 
         # ---- 3) 单条重试 1 次；仍失败记入 failed ----
         for (rid, content, key, row), reason in retry_items:
@@ -263,6 +308,7 @@ def run_analysis(
                 progress_cb(done, total, len(failed), "单条重试失败")
                 continue
             accept(row, norm, key)
+            done = min(total, done + 1)
             progress_cb(done, total, len(failed), "单条重试成功")
 
     # 4) LLM 全部失败（Key 无效 / 断网等）→ 整体切换规则引擎兜底，保证页面仍有结果

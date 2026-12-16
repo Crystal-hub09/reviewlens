@@ -346,3 +346,106 @@ def test_run_analysis_total_llm_failure_falls_back_to_rule(tmp_path):
     assert meta["n_valid"] == 2 and meta["n_skipped"] == 0
     assert payload["failed"] == [] and len(payload["reviews"]) == 2
     assert [len(c) for c in client.calls] == [2, 1, 1]  # 整批 + 两次单条重试
+
+
+# ---------------------------------------------------------------------------
+# 速度优化：Qwen 关闭思考模式、并发批量、线上默认参数
+# ---------------------------------------------------------------------------
+def test_llm_client_disables_qwen_thinking_and_falls_back(monkeypatch):
+    import sys
+    import types
+    from llm_client import LLMClient
+
+    calls: list[dict] = []
+
+    class FakeAPIError(Exception):
+        status_code = 400
+
+    class FakeCompletions:
+        def __init__(self, reject_thinking: bool) -> None:
+            self.reject_thinking = reject_thinking
+
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            if self.reject_thinking and "extra_body" in kwargs:
+                raise FakeAPIError("Unrecognized request argument: enable_thinking")
+            msg = types.SimpleNamespace(content='{"results": []}')
+            return types.SimpleNamespace(
+                choices=[types.SimpleNamespace(message=msg)],
+                usage=types.SimpleNamespace(prompt_tokens=5, completion_tokens=7),
+            )
+
+    def install(reject_thinking: bool) -> None:
+        fake = types.ModuleType("openai")
+
+        class OpenAI:
+            def __init__(self, **kw):
+                self.chat = types.SimpleNamespace(completions=FakeCompletions(reject_thinking))
+
+        fake.OpenAI = OpenAI
+        monkeypatch.setitem(sys.modules, "openai", fake)
+
+    # 1) 百炼 Qwen：首次带 enable_thinking=False；端点不认识该参数时 400 回退去掉参数重试
+    install(reject_thinking=True)
+    client = LLMClient(
+        {"api_key": "sk-test", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus"},
+        backoff=0.0,
+    )
+    parsed, usage = client.complete_json("s", "u", max_tokens=100)
+    assert parsed == {"results": []} and usage["total_tokens"] == 12
+    assert calls[0]["extra_body"] == {"enable_thinking": False}
+    assert "extra_body" not in calls[1] and client.usage.retries == 1
+
+    # 2) 非百炼端点（DeepSeek）：不注入 enable_thinking
+    calls.clear()
+    install(reject_thinking=False)
+    client2 = LLMClient(
+        {"api_key": "sk-test", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat"},
+        backoff=0.0,
+    )
+    client2.complete_json("s", "u", max_tokens=100)
+    assert "extra_body" not in calls[0]
+
+
+def test_run_analysis_parallel_batches_preserve_order_and_overlap(monkeypatch, tmp_path):
+    import threading
+    import time
+
+    monkeypatch.setenv("BATCH_SIZE", "5")
+    monkeypatch.setenv("LLM_CONCURRENCY", "3")
+    storage = Storage(db_path=tmp_path / "app.db")
+    df = _make_df(15)
+    lock = threading.Lock()
+    state = {"cur": 0, "max": 0, "calls": 0}
+
+    def handler(batch, call_no):
+        with lock:
+            state["cur"] += 1
+            state["max"] = max(state["max"], state["cur"])
+            state["calls"] += 1
+        time.sleep(0.12)
+        with lock:
+            state["cur"] -= 1
+        return {"results": [_good_item(rid, text) for rid, text in batch]}
+
+    client = FakeClient(handler)
+    phases: list[tuple[int, str]] = []
+    payload = run_analysis(
+        df, "movie", client=client, storage=storage,
+        progress_cb=lambda d, t, f, p: phases.append((d, p)),
+    )
+    assert [r["review_id"] for r in payload["reviews"]] == [f"T{i:03d}" for i in range(1, 16)]
+    assert payload["meta"]["n_valid"] == 15 and payload["failed"] == []
+    assert state["calls"] == 3 and state["max"] >= 2
+    assert any("并行" in p or "完成" in p for _, p in phases)
+
+
+def test_online_latency_defaults(monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "_secret", lambda key: None)
+    for key in ("BATCH_SIZE", "LLM_TIMEOUT", "LLM_CONCURRENCY"):
+        monkeypatch.delenv(key, raising=False)
+    assert config.batch_size() == 10
+    assert config.llm_timeout() == 120
+    assert config.llm_concurrency() == 4

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -90,6 +91,12 @@ class LLMClient:
         self.max_retries = max(0, int(max_retries))
         self.backoff = max(0.0, float(backoff))
         self.usage = Usage()
+        self._usage_lock = threading.Lock()
+        # 阿里云百炼通义千问：显式关闭思考模式，避免思考 token 拖慢响应甚至挤占 max_tokens。
+        # 若端点不认识该参数（400 且提到 enable_thinking），自动去掉后重试，不影响其他平台。
+        self._disable_thinking = (
+            "dashscope.aliyuncs.com" in self.base_url.lower() and "qwen" in self.model.lower()
+        )
 
         from openai import OpenAI  # 延迟导入：规则模式不需要 openai
 
@@ -125,36 +132,47 @@ class LLMClient:
             }
             if json_mode:
                 kwargs["response_format"] = {"type": "json_object"}
+            if self._disable_thinking:
+                kwargs["extra_body"] = {"enable_thinking": False}
 
             try:
                 resp = self._client.chat.completions.create(**kwargs)
             except Exception as err:  # noqa: BLE001 - 统一分类处理
                 status = getattr(err, "status_code", None)
                 msg = str(err).lower()
-                # 端点不支持 JSON 模式：去掉参数立即重试（不计入重试次数）
+                # 端点不支持 JSON 模式 / enable_thinking：去掉参数立即重试（不计入重试次数）
                 if json_mode and status == 400 and "response_format" in msg:
                     json_mode = False
-                    self.usage.retries += 1
+                    with self._usage_lock:
+                        self.usage.retries += 1
+                    continue
+                if self._disable_thinking and status == 400 and "enable_thinking" in msg:
+                    self._disable_thinking = False
+                    with self._usage_lock:
+                        self.usage.retries += 1
                     continue
                 last_err = err
                 if not _retryable(status):
-                    self.usage.failures += 1
+                    with self._usage_lock:
+                        self.usage.failures += 1
                     raise LLMError(_short_error(err)) from err
                 attempt += 1
                 if attempt > self.max_retries:
                     break
-                self.usage.retries += 1
+                with self._usage_lock:
+                    self.usage.retries += 1
                 if self.backoff:
                     time.sleep(min(4.0, self.backoff * attempt))
                 continue
 
-            # 调用成功：累计用量
-            self.usage.calls += 1
+            # 调用成功：累计用量（并发批次下加锁，避免计数丢失）
             u = getattr(resp, "usage", None)
             prompt_tokens = int(getattr(u, "prompt_tokens", 0) or 0)
             completion_tokens = int(getattr(u, "completion_tokens", 0) or 0)
-            self.usage.prompt_tokens += prompt_tokens
-            self.usage.completion_tokens += completion_tokens
+            with self._usage_lock:
+                self.usage.calls += 1
+                self.usage.prompt_tokens += prompt_tokens
+                self.usage.completion_tokens += completion_tokens
             usage_dict = {
                 "prompt_tokens": prompt_tokens,
                 "completion_tokens": completion_tokens,
@@ -172,11 +190,13 @@ class LLMClient:
                 attempt += 1
                 if attempt > self.max_retries:
                     break
-                self.usage.retries += 1
+                with self._usage_lock:
+                    self.usage.retries += 1
                 if self.backoff:
                     time.sleep(min(4.0, self.backoff * attempt))
                 continue
             return parsed, usage_dict
 
-        self.usage.failures += 1
+        with self._usage_lock:
+            self.usage.failures += 1
         raise LLMError(_short_error(last_err) if last_err else "LLM 调用失败")

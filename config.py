@@ -22,7 +22,7 @@ PROMPT_VERSION = "v1.0"
 
 # 本地模块构建标记：app.py 启动时用它与已加载模块比对，不一致会清理本地模块缓存后重新导入
 # （Streamlit Community Cloud 常驻进程热更新时可能保留旧模块）。每次发布改动本地模块时同步更新。
-BUILD_TAG = "1.3.5"
+BUILD_TAG = "1.3.6"
 
 
 def _load_dotenv_once() -> None:
@@ -94,14 +94,25 @@ def get_llm_config() -> dict:
 
 
 def batch_size() -> int:
+    raw = _secret("BATCH_SIZE") or os.getenv("BATCH_SIZE", "10")
     try:
-        return max(1, min(50, int(os.getenv("BATCH_SIZE", "20"))))
-    except ValueError:
-        return 20
+        return max(1, min(50, int(raw)))
+    except (TypeError, ValueError):
+        return 10
 
 
 def llm_timeout() -> int:
+    raw = _secret("LLM_TIMEOUT") or os.getenv("LLM_TIMEOUT", "120")
     try:
-        return max(10, int(os.getenv("LLM_TIMEOUT", "60")))
-    except ValueError:
-        return 60
+        return max(10, int(raw))
+    except (TypeError, ValueError):
+        return 120
+
+
+def llm_concurrency() -> int:
+    """同时在途的批次数（DashScope 等云端接口可并行，显著缩短总耗时）。"""
+    raw = _secret("LLM_CONCURRENCY") or os.getenv("LLM_CONCURRENCY", "4")
+    try:
+        return max(1, min(8, int(raw)))
+    except (TypeError, ValueError):
+        return 4
