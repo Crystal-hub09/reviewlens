@@ -5,7 +5,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B.svg)](https://streamlit.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-61%20passed-brightgreen.svg)](#测试与评测)
+[![Tests](https://img.shields.io/badge/tests-62%20passed-brightgreen.svg)](#测试与评测)
 [![Status](https://img.shields.io/badge/status-v1.0-blue.svg)](#开发进度)
 
 > 🎬 **演示视频（约 85 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)
@@ -15,7 +15,7 @@
 >
 > ![首屏滚动预览 GIF](docs/video/reviewlens-preview.gif)
 >
-> 当前处于 v1.0 已发布状态（tag / Release `v1.0.0`，在线体验已上线）：4 个功能区、批量抽取管线、评测、行动中心与 61 个 pytest 均已跑通；未配置 API Key 时全流程规则降级演示，并如实标注。
+> 当前处于 v1.0 已发布状态（tag / Release `v1.0.0`，在线体验已上线）：4 个功能区、批量抽取管线、评测、行动中心与 62 个 pytest 均已跑通；未配置 API Key 时全流程规则降级演示，并如实标注。
 
 ## 这是什么
 
@@ -57,7 +57,7 @@
 | 功能区 | 内容 |
 |---|---|
 | **核心看板**（默认） | KPI 卡（有效评论数 / 整体好评率 / 高频主题 TOP1 / 最高发负面痛点 / 效率对比）+ 环比与异常预警条 + 四张 Plotly 交互图（环形图、主题横向条形图、情感趋势折线含 7 日均线与异常标记、负面痛点排行）+ 高频观点摘要表 + 主题下钻原评与单条证据卡 |
-| **数据与标签** | CSV 上传（UTF-8 / GB18030 自动识别）、示例数据加载、字段映射、清洗报告（每步过滤条数 / 时间范围 / 越界提示）、开始分析（进度条 + 已处理 X / 共 Y + 失败数）、固定标签体系查看与下载 |
+| **数据与标签** | 导航右侧全局「导入我的数据」按钮一键进入；四步导入提示（上传 → 映射 → 清洗 → 开始分析）、可见的上传控件标签、CSV 上传（UTF-8 / GB18030 自动识别）、「下载 CSV 模板」（5 个标准列 + 3 行示例）、示例数据加载、字段映射、清洗报告（每步过滤条数 / 时间范围 / 越界提示）、开始分析（进度条 + 已处理 X / 共 Y + 失败数）、固定标签体系查看与下载 |
 | **溯源质检** | 按主题 / 情感 / 低置信度筛选原评；质量卡（抽检条数、情感一致率、主题完全一致率、低置信度占比、失败跳过率）；混淆矩阵；抽检对比表；`st.data_editor` 现场抽标 20 条实时算一致率；评论级 / 方面级 / 失败记录 CSV 导出 |
 | **AI 行动中心** | 口碑周报（4 段结构，可复制 Markdown 源码）；改进任务清单（按 `priority_score` 降序，状态可改并持久化到 SQLite，导出 CSV）；痛点内容生成（客服回复话术 / 产品优化需求描述 / 用户安抚文案，带引用评论 ID）；完整 Markdown 报告导出（含数据附录） |
 | **全局配置** | 左侧栏：情感粒度（三分类 / 二分类）、主题展示数量（TOP5 / 10 / 20，只做展示截断不重跑 LLM）、口径说明；顶栏：场景预设、数据来源与运行模式徽标、导出报告 |
@@ -149,11 +149,11 @@ flowchart LR
 
 ## 测试与评测
 
-### 自动化测试（61 个用例，全部离线，不访问网络）
+### 自动化测试（62 个用例，全部离线，不访问网络）
 
 ```bash
 python -m pytest -q
-# 61 passed
+# 62 passed
 ```
 
 覆盖：清洗与脱敏、CSV 编码、字段猜测；Pydantic 校验（未知标签丢弃、证据降级、截断、中文别名）；JSON 宽松解析；规则引擎（证据子串、否定识别、无评分词典兜底）；管线（缓存命中、单条重试、批次失败降级、全部失败不崩）；存储降级；指标口径（好评率两种模式、去重计数、优先级公式、异常检测、环比门槛、提效倍数）；评测与现场抽标；文案生成（防幻觉数字核验与回退）；导出（BOM、列、报告章节）；以及 AppTest 页面主链路（默认看板、四图、导航四页、开始分析自动跳转、参数切换、周报生成）。
@@ -218,7 +218,7 @@ python -m pytest -q
   3. 规则引擎否定窗口只有 3 个字，导致「配角也没有一个出戏的」被判成负面 → 放宽到 4 字 + 排除「不过 / 不错 / 不少」等非否定词；
   4. 评测报告脚本依赖 `tabulate`（`to_markdown`）导致缺依赖报错 → 自写不依赖第三方库的 Markdown 表格；
   5. AppTest 里 `selectbox` 的整数选项在状态回放时序列化为字符串导致 `ValueError` → 主题展示数量改为字符串选项 + `format_func`。
-- **如何验证 AI 产出**：61 个 pytest（含 6 个 AppTest 页面交互测试）；`scripts/precompute_demo.py` 每次生成后自动断言「标签必须在枚举内」「证据必须是原文子串」；`scripts/eval_report.py` 可复现评测数字。
+- **如何验证 AI 产出**：62 个 pytest（含 7 个 AppTest 页面交互测试）；`scripts/precompute_demo.py` 每次生成后自动断言「标签必须在枚举内」「证据必须是原文子串」；`scripts/eval_report.py` 可复现评测数字。
 
 ## 快速开始
 
@@ -259,7 +259,7 @@ LLM_MODEL = "deepseek-chat"
 
 ### 演示素材（已生成，可重录）
 
-- 演示视频：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)（约 85 秒，1280×720，H.264，底部中文字幕条，`timings.json` 记录时长）；预览 GIF：[docs/video/reviewlens-preview.gif](docs/video/reviewlens-preview.gif)（首屏滚动 6 秒，约 1 MB）。
+- 演示视频：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)（约 85 秒，1280×720，H.264，底部中文字幕条，`timings.json` 记录时长）；预览 GIF：[docs/video/reviewlens-preview.gif](docs/video/reviewlens-preview.gif)（首屏滚动 6 秒，约 1.3 MB）。
 - 静帧截图：`docs/images/01-dashboard.png` ~ `14-report-preview.png`（1440×900，`03-dashboard-full.png` 为全页长图）。
 - 一键重录（需要本机有 Edge；先启动服务，再执行）：
 
@@ -297,7 +297,7 @@ git push -u origin main --tags --force
 
 ### 部署与演示（状态清单）
 
-- [x] 60–85 秒演示视频（带中文字幕）：`docs/video/reviewlens-demo.mp4`（84.8 秒）
+- [x] 60–85 秒演示视频（带中文字幕）：`docs/video/reviewlens-demo.mp4`（84.5 秒）
 - [x] 首屏截图、全页长图与预览 GIF 入 `docs/images/`、`docs/video/`
 - [x] README 内嵌截图与视频入口；Release Notes 草稿 `docs/release_notes_v1.0.0.md`
 - [x] 本地已打 tag `v1.0.0`（推送后生效）
@@ -340,8 +340,8 @@ reviewlens/
 │  ├─ eval_report.md         # 可复现评测报告
 │  ├─ release_notes_v1.0.0.md # v1.0.0 Release Notes 草稿
 │  ├─ images/                # 14 张界面截图（1440×900）+ 全页长图
-│  └─ video/                 # reviewlens-demo.mp4（84.8s，H.264）、reviewlens-preview.gif、timings.json
-├─ tests/                    # 61 个 pytest 用例（离线）
+│  └─ video/                 # reviewlens-demo.mp4（84.5s，H.264）、reviewlens-preview.gif、timings.json
+├─ tests/                    # 62 个 pytest 用例（离线）
 ├─ .github/workflows/ci.yml  # GitHub Actions：安装依赖 + pytest
 ├─ .streamlit/config.toml    # 基础主题配置
 ├─ requirements.txt / .env.example / .gitignore / LICENSE / README.md
@@ -353,8 +353,8 @@ reviewlens/
 - [x] **Day 2** 抽取管线（Pydantic 校验 / 单条重试 / 失败跳过 / SQLite 缓存与内存降级）、规则降级引擎、3 套预计算示例结果
 - [x] **Day 3** 核心看板（KPI / 环比 / 异常预警 / 四图 / 观点摘要 / 原文下钻 / 参数切换）
 - [x] **Day 4** 溯源质检（60 条评测集 / 混淆矩阵 / 现场抽标 / CSV 导出）与 AI 行动中心（周报 / 任务 / 话术 / 报告导出）
-- [x] **Day 5** 61 个 pytest（含页面主链路）+ 评测报告脚本 + README 定稿 + CI 配置
-- [x] **素材** 自动截图 14 张 + 84.8 秒带字幕演示视频 + 预览 GIF + Release Notes 草稿；本地 tag `v1.0.0`
+- [x] **Day 5** 62 个 pytest（含页面主链路）+ 评测报告脚本 + README 定稿 + CI 配置
+- [x] **素材** 自动截图 14 张 + 84.5 秒带字幕演示视频 + 预览 GIF + Release Notes 草稿；本地 tag `v1.0.0`
 - [x] 发布：推送 GitHub（CI 通过）、About/Topics、Release v1.0.0、Streamlit Cloud 在线体验上线
 
 ## 路线图（暂不做 / Backlog）

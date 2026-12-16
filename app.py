@@ -505,13 +505,28 @@ def render_nav() -> str:
     if pending in NAV_OPTIONS:
         st.session_state.nav = pending
     st.markdown("---")
-    return st.radio(
-        "页面导航",
-        NAV_OPTIONS,
-        horizontal=True,
-        label_visibility="collapsed",
-        key="nav",
-    )
+    nav_col, cta_col = st.columns([4.3, 1.05], vertical_alignment="center")
+    with nav_col:
+        page = st.radio(
+            "页面导航",
+            NAV_OPTIONS,
+            horizontal=True,
+            label_visibility="collapsed",
+            key="nav",
+        )
+    with cta_col:
+        # 全局显式入口：任何页面都能一眼看到「在哪里导入数据」
+        if st.session_state.get("nav") != NAV_DATA:
+            if st.button(
+                "导入我的数据",
+                type="primary",
+                width="stretch",
+                key="nav_import_cta",
+                help="上传评论 CSV：跳转到「数据与标签」→「数据导入」，选文件后再点「开始分析」",
+            ):
+                _go(NAV_DATA)
+                st.rerun()
+    return page
 
 
 # ---------------------------------------------------------------------------
@@ -784,20 +799,45 @@ def _run_analysis_clicked() -> None:
     st.rerun()
 
 
+def _template_csv_bytes() -> bytes:
+    """下载用 CSV 模板：5 个标准列 + 3 行占位数据，上传后字段映射可自动匹配（列名即中文别名）。"""
+    df = pd.DataFrame(
+        [
+            {"评论ID": "T001", "评论内容": "整体体验不错，细节很用心，愿意推荐给朋友。", "评论时间": "2026-12-01", "评分": 5, "点赞数": 12},
+            {"评论ID": "T002", "评论内容": "外观挺好看的，但个别地方做工一般，中规中矩。", "评论时间": "2026-12-02", "评分": 3, "点赞数": 3},
+            {"评论ID": "T003", "评论内容": "体验不太好，问题反馈后也没解决，比较失望。", "评论时间": "2026-12-03", "评分": 1, "点赞数": 0},
+        ]
+    )
+    return df.to_csv(index=False).encode("utf-8-sig")
+
+
 def render_data_tab() -> None:
     scenario_key = st.session_state.scenario_key
     llm = get_llm_config()
 
     st.subheader("数据导入")
-    st.caption("支持 CSV（UTF-8 / GB18030）；内置示例为合成数据，仅用于演示。")
+    st.markdown(
+        "**四步完成导入**：① 上传评论 CSV 或加载示例数据 → ② 核对字段映射 → ③ 查看清洗报告 → ④ 点击「开始分析」"
+    )
+    st.caption("仅必填「评论内容」一列，其余列可留空；支持 UTF-8 / GB18030。内置示例为合成数据，仅用于演示。")
 
-    up_col, btn_col, demo_col = st.columns([3, 1, 1.2], vertical_alignment="bottom")
-    with up_col:
-        uploaded = st.file_uploader(
-            "上传评论 CSV",
-            type=["csv"],
-            label_visibility="collapsed",
-            key=f"uploader_v{st.session_state.get('uploader_version', 0)}",
+    uploaded = st.file_uploader(
+        "上传评论 CSV（把文件拖进下方框内，或点框内 Browse files 选择文件）",
+        type=["csv"],
+        key=f"uploader_v{st.session_state.get('uploader_version', 0)}",
+    )
+
+    tip_col, tpl_col, btn_col, demo_col = st.columns([1.9, 1.05, 1.2, 1.4], vertical_alignment="bottom")
+    with tip_col:
+        st.caption("没有现成 CSV？下载模板，或直接用示例：")
+    with tpl_col:
+        st.download_button(
+            "下载 CSV 模板",
+            data=_template_csv_bytes(),
+            file_name="reviewlens_template.csv",
+            mime="text/csv",
+            width="stretch",
+            help="含 5 个标准列（评论ID / 评论内容 / 评论时间 / 评分 / 点赞数）与 3 行示例；填好后在上方上传",
         )
     with btn_col:
         st.button("重新加载示例数据", width="stretch", on_click=_on_reload_demo)

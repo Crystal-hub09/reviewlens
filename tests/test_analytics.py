@@ -170,6 +170,16 @@ def test_app_navigation_all_pages_render():
         assert len(at.exception) == 0, f"{page} 渲染异常"
 
 
+def test_app_import_cta_jumps_to_data_tab_with_upload_guide():
+    at = _app()
+    [b for b in at.button if b.label == "导入我的数据"][0].click().run()
+    assert len(at.exception) == 0
+    assert [r for r in at.radio if r.label == "页面导航"][0].value == "数据与标签"
+    assert any("四步完成导入" in m.value for m in at.markdown)
+    assert any(b.label == "开始分析" for b in at.button)
+    assert any("模板" in d.label for d in at.get("download_button"))
+
+
 def test_app_run_analysis_from_data_tab_jumps_to_dashboard():
     at = _app()
     [r for r in at.radio if r.label == "页面导航"][0].set_value("数据与标签").run()
