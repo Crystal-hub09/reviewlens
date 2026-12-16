@@ -31,7 +31,7 @@ from plotly.subplots import make_subplots
 # 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
 # 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
 # ---------------------------------------------------------------------------
-_BUILD_TAG = "1.2.0"
+_BUILD_TAG = "1.3.0"
 _LOCAL_MODULES = (
     "analytics",
     "calibration",
@@ -72,6 +72,11 @@ from analytics import (
     payload_date_bounds,
 )
 from calibration import apply_calibrations, calibration_jsonl, calibration_samples
+from decision import (
+    build_rule_insight_brief,
+    prioritize_pains,
+    topic_drawer_detail,
+)
 from cleaning import (
     NO_COLUMN,
     CleaningError,
@@ -114,6 +119,7 @@ from insights import (
     CN_TO_STATUS,
     STATUS_CN,
     generate_action_text,
+    generate_insight_brief,
     generate_theme_summaries,
     generate_weekly_report,
 )
@@ -236,7 +242,7 @@ def _reset_dash_filters() -> None:
         skey = str(key)
         if skey.startswith(("drill_tabs", "drill_page_", "_dash_pending_")):
             st.session_state.pop(key, None)
-    for key in ("dash_date_range", "cmp_cur", "cmp_base", "_calib_sig"):
+    for key in ("dash_date_range", "cmp_cur", "cmp_base", "_calib_sig", "drawer_topic", "_insight_brief_cache"):
         st.session_state.pop(key, None)
 
 
@@ -364,6 +370,7 @@ def _clear_dash_sentiment() -> None:
 
 def _clear_dash_topic() -> None:
     st.session_state["dash_topic"] = ALL_TOPICS
+    st.session_state.pop("drawer_topic", None)
 
 
 def _clear_dash_keyword() -> None:
@@ -380,6 +387,7 @@ def _clear_dash_filters() -> None:
     st.session_state["dash_sentiment"] = SENTI_ALL
     st.session_state["dash_topic"] = ALL_TOPICS
     st.session_state["dash_keyword"] = ""
+    st.session_state.pop("drawer_topic", None)
     bounds = st.session_state.get("_date_bounds")
     if bounds:
         st.session_state["dash_date_range"] = bounds
@@ -394,6 +402,14 @@ def _on_topic_select() -> None:
     if topic and topic != ALL_TOPICS:
         # 切主题筛选时同步打开下方对应的主题页签（在页签控件创建前写入状态）
         st.session_state["drill_tabs"] = topic
+        # 同时打开右侧主题洞察抽屉（再次选择「全部主题」时由清除逻辑收起）
+        st.session_state["drawer_topic"] = topic
+    else:
+        st.session_state.pop("drawer_topic", None)
+
+
+def _close_drawer() -> None:
+    st.session_state.pop("drawer_topic", None)
 
 
 def _set_page(page_key: str, page: int) -> None:
@@ -449,6 +465,39 @@ def _current_compare(payload: dict | None, mode: str) -> dict | None:
     if not ranges:
         return None
     return compare_periods(payload, ranges[0], ranges[1], mode)
+
+
+def _get_insight_brief(
+    analysis: dict,
+    payload: dict,
+    *,
+    comparison: dict | None,
+    scope_label: str,
+    cache_sig: str,
+) -> dict:
+    """L1 顶部洞察摘要：有 Key 用大模型（结构+数字核验），无 Key 用规则版；按筛选范围缓存到会话。"""
+    key = (
+        f"{analysis['meta'].get('run_id')}:{analysis['meta'].get('scenario')}:"
+        f"{analysis['kpis'].get('n_valid')}:{scope_label}:{cache_sig}:"
+        f"{st.session_state.get('_calib_sig', '')}"
+    )
+    cache = st.session_state.get("_insight_brief_cache")
+    if isinstance(cache, dict) and cache.get("key") == key:
+        return cache["value"]
+    if get_llm_config().get("configured"):
+        value = generate_insight_brief(
+            analysis, payload, _llm_client_or_none(), comparison=comparison, scope_label=scope_label
+        )
+    else:
+        value = build_rule_insight_brief(
+            analysis,
+            payload,
+            str(analysis["meta"].get("scenario", "movie")),
+            comparison=comparison,
+            scope_label=scope_label,
+        )
+    st.session_state["_insight_brief_cache"] = {"key": key, "value": value}
+    return value
 
 
 def _build_report(analysis: dict | None, payload: dict | None) -> str:
@@ -791,18 +840,20 @@ def _chart_trend(trend: dict) -> go.Figure:
 
 
 def _chart_pains(pains_top: list[dict], n_valid: int, selected_topic: str | None = None) -> go.Figure:
+    """负面痛点横向条形：默认按业务优先级排序，TOP1 高优痛点用实色高亮，其余弱化。"""
     ordered = list(reversed(pains_top))
     topics = [t["topic"] for t in ordered]
     vals = [t["negative"] for t in ordered]
     n = max(int(n_valid or 0), 1)
     custom = [
-        [t["mentions"], t["neg_rate"], t["priority_score"], round(t["mentions"] / n * 100, 1)]
+        [t["mentions"], t["neg_rate"], t["priority_score"], round(t["mentions"] / n * 100, 1), t.get("tier", "体验型")]
         for t in ordered
     ]
+    top_topic = pains_top[0]["topic"] if pains_top else None
     if selected_topic:
         colors = [COLOR_NEG if t["topic"] == selected_topic else _rgba(COLOR_NEG, 0.22) for t in ordered]
     else:
-        colors = [COLOR_NEG for _ in ordered]
+        colors = [COLOR_NEG if t["topic"] == top_topic else _rgba(COLOR_NEG, 0.38) for t in ordered]
     fig = go.Figure(
         go.Bar(
             x=vals,
@@ -813,7 +864,7 @@ def _chart_pains(pains_top: list[dict], n_valid: int, selected_topic: str | None
             textposition="outside",
             cliponaxis=False,
             customdata=custom,
-            hovertemplate="<b>%{y}</b><br>负面 %{x} 条 · 占有效评论 %{customdata[3]}%<br>"
+            hovertemplate="<b>%{y}</b> · %{customdata[4]}<br>负面 %{x} 条 · 占有效评论 %{customdata[3]}%<br>"
             "提及 %{customdata[0]} 条 · 负面提及率 %{customdata[1]}%<br>优先级分 %{customdata[2]}<extra></extra>",
         )
     )
@@ -992,64 +1043,6 @@ def render_dashboard() -> None:
     q = analysis["qoq"]
     trend = analysis["trend"]
 
-    # ---- KPI 交互卡片（全量口径；点击滚动并高亮对应模块） ----
-    delta_html = ""
-    if q.get("available"):
-        delta = float(q.get("good_delta_pp", 0.0))
-        cls = "up" if delta >= 0 else "down"
-        arrow = "▲" if delta > 0 else ("▼" if delta < 0 else "■")
-        delta_html = f'<span class="rl-kpi-delta {cls}">{arrow} {abs(delta):.1f}pp</span>'
-    tt = k.get("top_theme")
-    tp = k.get("top_pain")
-    share_tt = f"提及 {tt['mentions']} 条 · 占有效评论 {tt['mentions'] / max(k['n_valid'], 1) * 100:.1f}%" if tt else "暂无明确主题"
-    kpi_cards = [
-        {
-            "label": "有效评论数",
-            "value": str(k["n_valid"]),
-            "unit": "条",
-            "label_value": f"{k['n_valid']} 条",
-            "sub": f"原始 {k['n_raw']} 条 · 失败跳过 {k['n_skipped']} 条",
-            "target": "sec_drilldown",
-        },
-        {
-            "label": "整体好评率",
-            "value": f"{k['good_rate']}%",
-            "label_value": f"{k['good_rate']}%",
-            "delta_html": delta_html,
-            "sub": "好评 = 正向 + 中性" if k["mode"] == "two" else "正向 / 有效评论数",
-            "target": "sec_sentiment",
-        },
-        {
-            "label": "高频核心主题 TOP1",
-            "value": tt["topic"] if tt else "—",
-            "value_class": "topic",
-            "label_value": tt["topic"] if tt else "暂无",
-            "sub": share_tt,
-            "target": "sec_themes",
-        },
-        {
-            "label": "最高发负面痛点",
-            "value": tp["topic"] if tp else "—",
-            "value_class": "topic",
-            "label_value": tp["topic"] if tp else "暂无",
-            "sub": (f"负面 {tp['negative']} 条 · 负面提及率 {tp['neg_rate']}%" if tp else "未识别到负面痛点"),
-            "target": "sec_pains",
-        },
-    ]
-    st.markdown(ui.kpi_grid_html(kpi_cards), unsafe_allow_html=True)
-
-    eff = k["efficiency"]
-    st.markdown(
-        ui.efficiency_strip_html(
-            n=eff["n"],
-            actual_text=format_seconds(eff["actual_seconds"]),
-            manual_text=format_seconds(eff["manual_seconds"]),
-            multiple_text=_fmt_multiple(eff["multiple"]),
-            mode=str(eff["mode"]),
-        ),
-        unsafe_allow_html=True,
-    )
-
     # ---- 当前筛选结果导出数据（评论级明细；带会话内缓存） ----
     filtered_payload = _filter_payload(
         payload,
@@ -1202,6 +1195,95 @@ def render_dashboard() -> None:
             st.button("清除全部筛选", key="empty_clear_all", on_click=_clear_dash_filters)
         return
 
+    # ---- 洞察范围：情感 / 时间 / 关键词（主题是下钻维度，不计入总览口径） ----
+    scope_payload = _filter_payload(
+        payload,
+        senti_label if senti_active else None,
+        None,
+        date_range=date_str,
+        keyword=kw or None,
+    )
+    pri_pains = prioritize_pains(scoped, scope_payload, analysis["meta"].get("scenario"), limit=8)
+    scope_bits: list[str] = []
+    if senti_active:
+        scope_bits.append(senti_label)
+    if date_active and start_d and end_d:
+        scope_bits.append(f"{start_d:%m-%d}~{end_d:%m-%d}")
+    if keyword_active:
+        scope_bits.append(f"关键词「{kw}」")
+    scope_note = "范围：" + (" · ".join(scope_bits) if scope_bits else "全部评论")
+    brief_scope = "全部评论" if not scope_bits else "当前筛选：" + " · ".join(scope_bits)
+    cmp_for_brief = _current_compare(scope_payload, mode)
+    brief = _get_insight_brief(
+        scoped,
+        scope_payload,
+        comparison=cmp_for_brief,
+        scope_label=brief_scope,
+        cache_sig=f"{senti_label}:{date_str}:{kw}:{mode}:{top_n}",
+    )
+
+    # ---- L1 智能舆情洞察摘要（最高视觉权重：结论 + 风险告警） ----
+    with st.container(key="sec_insight"):
+        st.markdown(ui.insight_brief_html(brief), unsafe_allow_html=True)
+
+    # ---- L2 KPI 交互卡片（全量口径；点击滚动并高亮对应模块） ----
+    delta_html = ""
+    if q.get("available"):
+        delta = float(q.get("good_delta_pp", 0.0))
+        cls = "up" if delta >= 0 else "down"
+        arrow = "▲" if delta > 0 else ("▼" if delta < 0 else "■")
+        delta_html = f'<span class="rl-kpi-delta {cls}">{arrow} {abs(delta):.1f}pp</span>'
+    tt = k.get("top_theme")
+    tp = k.get("top_pain")
+    share_tt = f"提及 {tt['mentions']} 条 · 占有效评论 {tt['mentions'] / max(k['n_valid'], 1) * 100:.1f}%" if tt else "暂无明确主题"
+    kpi_cards = [
+        {
+            "label": "有效评论数",
+            "value": str(k["n_valid"]),
+            "unit": "条",
+            "label_value": f"{k['n_valid']} 条",
+            "sub": f"原始 {k['n_raw']} 条 · 失败跳过 {k['n_skipped']} 条",
+            "target": "sec_drilldown",
+        },
+        {
+            "label": "整体好评率",
+            "value": f"{k['good_rate']}%",
+            "label_value": f"{k['good_rate']}%",
+            "delta_html": delta_html,
+            "sub": "好评 = 正向 + 中性" if k["mode"] == "two" else "正向 / 有效评论数",
+            "target": "sec_sentiment",
+        },
+        {
+            "label": "高频核心主题 TOP1",
+            "value": tt["topic"] if tt else "—",
+            "value_class": "topic",
+            "label_value": tt["topic"] if tt else "暂无",
+            "sub": share_tt,
+            "target": "sec_themes",
+        },
+        {
+            "label": "最高发负面痛点",
+            "value": tp["topic"] if tp else "—",
+            "value_class": "topic",
+            "label_value": tp["topic"] if tp else "暂无",
+            "sub": (f"负面 {tp['negative']} 条 · 负面提及率 {tp['neg_rate']}%" if tp else "未识别到负面痛点"),
+            "target": "sec_pains",
+        },
+    ]
+    st.markdown(ui.kpi_grid_html(kpi_cards), unsafe_allow_html=True)
+
+    eff = k["efficiency"]
+    st.markdown(
+        ui.efficiency_strip_html(
+            n=eff["n"],
+            actual_text=format_seconds(eff["actual_seconds"]),
+            manual_text=format_seconds(eff["manual_seconds"]),
+            multiple_text=_fmt_multiple(eff["multiple"]),
+            mode=str(eff["mode"]),
+        ),
+        unsafe_allow_html=True,
+    )
+
     # ---- 环比 + 异常预警（全量口径，空状态弱化展示） ----
     ctx1, ctx2 = st.columns([1.05, 1.65])
     with ctx1:
@@ -1231,14 +1313,6 @@ def render_dashboard() -> None:
                 )
 
     # ---- 图表区 2×2（可点击条形筛选 / 标准化 Tooltip / 高亮） ----
-    scope_bits: list[str] = []
-    if senti_active:
-        scope_bits.append(senti_label)
-    if date_active and start_d and end_d:
-        scope_bits.append(f"{start_d:%m-%d}~{end_d:%m-%d}")
-    if keyword_active:
-        scope_bits.append(f"关键词「{kw}」")
-    scope_note = "范围：" + (" · ".join(scope_bits) if scope_bits else "全部评论")
     pie_scoped = date_active or keyword_active
     pie_sent = scoped["sentiment"] if pie_scoped else analysis["sentiment"]
     pie_caption = f"点击色块图例筛选（再点取消）· {'当前筛选口径' if pie_scoped else '全量口径'} · 悬停看条数 / 占比"
@@ -1292,6 +1366,7 @@ def render_dashboard() -> None:
                     clicked_topic = _selected_topic_from_event(themes_ev)
                     if clicked_topic:
                         new_topic = ALL_TOPICS if clicked_topic == topic_label else clicked_topic
+                        st.session_state["drawer_topic"] = None if new_topic == ALL_TOPICS else new_topic
                         if new_topic != topic_label:
                             st.session_state["_dash_pending_topic"] = new_topic
                             st.session_state["_dash_pending_drill_topic"] = new_topic
@@ -1316,12 +1391,12 @@ def render_dashboard() -> None:
                     st.markdown(ui.empty_state_html("趋势图不可用", trend_view.get("reason", "缺少评论时间字段")), unsafe_allow_html=True)
         with r2c2:
             with st.container(key="sec_pains", border=True):
-                st.markdown("##### 负面痛点排行（TOP 8）")
-                st.caption(f"{scope_note} · 悬停看负面 / 提及 / 负面率 · 点击条形筛选")
-                if scoped["pains_top"]:
+                st.markdown("##### 负面痛点排行 <span class='rl-sub'>按业务优先级：阻断 &gt; 体验 &gt; 建议</span>", unsafe_allow_html=True)
+                st.caption(f"{scope_note} · 悬停看分级 / 负面 / 提及 / 负面率 · 点击条形筛选并打开右侧洞察")
+                if pri_pains:
                     pains_ev = st.plotly_chart(
                         _chart_pains(
-                            scoped["pains_top"],
+                            pri_pains,
                             scoped["kpis"]["n_valid"],
                             topic_label if topic_active else None,
                         ),
@@ -1334,6 +1409,7 @@ def render_dashboard() -> None:
                     clicked_pain = _selected_topic_from_event(pains_ev)
                     if clicked_pain:
                         new_topic = ALL_TOPICS if clicked_pain == topic_label else clicked_pain
+                        st.session_state["drawer_topic"] = None if new_topic == ALL_TOPICS else new_topic
                         if new_topic != topic_label:
                             st.session_state["_dash_pending_topic"] = new_topic
                             st.session_state["_dash_pending_drill_topic"] = new_topic
@@ -1370,9 +1446,15 @@ def render_dashboard() -> None:
                     st.date_input("基准期", min_value=bounds[0], max_value=bounds[1], key="cmp_base", format="YYYY-MM-DD")
             st.markdown(ui.period_compare_html(cmp_res), unsafe_allow_html=True)
 
-    # ---- 高频观点摘要表（纯前端排序 / 行内展开 / 拖拽列宽） ----
+    # ---- L3 负面痛点业务优先级列表（阻断型 > 体验型 > 建议型 + 原声 + 建议动作） ----
+    with st.container(key="sec_priority", border=True):
+        st.markdown("##### 负面痛点业务优先级 <span class='rl-sub'>阻断型 &gt; 体验型 &gt; 建议型 · 同级按优先级分排序</span>", unsafe_allow_html=True)
+        st.caption("展示负面痛点分级、典型用户原声与建议动作；点击上方痛点条形或主题排行条形，可打开右侧主题洞察抽屉。")
+        st.markdown(ui.priority_list_html(pri_pains[:6], selected_topic=topic_label if topic_active else None), unsafe_allow_html=True)
+
+    # ---- L4 高频观点摘要表（纯前端排序 / 行内展开 / 拖拽列宽） ----
     summaries = st.session_state.get("theme_summaries") or {}
-    scoped_payload = _filter_payload(payload, senti_label if senti_active else None)
+    scoped_payload = scope_payload
     aspects_by_review: dict[str, list[dict]] = defaultdict(list)
     for a in scoped_payload.get("aspects", []):
         aspects_by_review[str(a.get("review_id"))].append(a)
@@ -1436,92 +1518,107 @@ def render_dashboard() -> None:
         if chosen and all(t["topic"] != topic_label for t in tab_themes):
             tab_themes.append(chosen)
     with st.container(key="sec_drilldown", border=True):
-        st.markdown("##### 原文依据（按主题查看）")
+        st.markdown("##### 原文依据与评论明细 <span class='rl-sub'>L5 · 默认折叠，溯源时展开</span>", unsafe_allow_html=True)
         st.caption("横向主题页签切换 · 黄色 = 主题证据，蓝色 = 搜索关键词 · 逐条复制原文 · 每页 6 条分页")
-        if not tab_themes:
-            st.markdown(ui.empty_state_html("当前筛选下没有可下钻的主题", "清除筛选后查看全部原文依据"), unsafe_allow_html=True)
-            return
-        tab_labels = [t["topic"] for t in tab_themes]
-        if pending_drill in tab_labels:
-            st.session_state["drill_tabs"] = pending_drill
-        elif st.session_state.get("drill_tabs") not in tab_labels:
-            st.session_state["drill_tabs"] = tab_labels[0]
-        tabs = st.tabs(tab_labels, key="drill_tabs", on_change="rerun")
-        reviews_by_id = {str(r.get("review_id")): r for r in scoped_payload.get("reviews", [])}
-        for tab, theme in zip(tabs, tab_themes):
-            if getattr(tab, "open", True) is False:
-                continue
-            with tab:
-                topic = theme["topic"]
-                st.markdown(
-                    f"**{topic}** · 提及 {theme['mentions']} 条（正向 {theme['positive']} / 中性 {theme['neutral']} / 负向 {theme['negative']}）"
-                    f" · 负面提及率 {theme['neg_rate']}% · 优先级分 {theme['priority_score']} · 平均置信度 {theme['avg_confidence']}"
-                )
-                ctrl1, ctrl2 = st.columns([1.0, 2.1], vertical_alignment="center")
-                with ctrl1:
-                    only_neg = st.checkbox(
-                        "仅看负面评论",
-                        key=f"drill_neg_{topic}",
-                        on_change=_on_only_neg_change,
-                        args=(topic,),
-                    )
-                items: list[tuple[dict, list[dict]]] = []
-                for rid in sorted(theme.get("mentions_ids", [])):
-                    rid = str(rid)
-                    r = reviews_by_id.get(rid)
-                    if r is None:
-                        continue
-                    mine = [a for a in aspects_by_review.get(rid, []) if a.get("aspect") == topic]
-                    if not mine:
-                        continue
-                    if only_neg and not any(a.get("sentiment") == "negative" for a in mine):
-                        continue
-                    items.append((r, mine))
-                pages = max(1, (len(items) + DRILL_PAGE_SIZE - 1) // DRILL_PAGE_SIZE)
-                page_key = f"drill_page_{topic}"
-                try:
-                    page = int(st.session_state.get(page_key, 1))
-                except (TypeError, ValueError):
-                    page = 1
-                page = max(1, min(page, pages))
-                st.session_state[page_key] = page
-                page_items = items[(page - 1) * DRILL_PAGE_SIZE: page * DRILL_PAGE_SIZE]
-                with ctrl2:
-                    scope_txt = f"情感范围：{senti_label} · " if senti_active else ""
-                    st.caption(
-                        f"{scope_txt}命中 {len(items)} 条"
-                        + (f" · 第 {page} / {pages} 页" if pages > 1 else "")
-                        + " · 证据片段在原文中高亮显示"
-                    )
-                if page_items:
+        with st.expander("展开主题页签与评论明细", expanded=bool(st.session_state.get("drawer_topic"))):
+            if not tab_themes:
+                st.markdown(ui.empty_state_html("当前筛选下没有可下钻的主题", "清除筛选后查看全部原文依据"), unsafe_allow_html=True)
+                return
+            tab_labels = [t["topic"] for t in tab_themes]
+            if pending_drill in tab_labels:
+                st.session_state["drill_tabs"] = pending_drill
+            elif st.session_state.get("drill_tabs") not in tab_labels:
+                st.session_state["drill_tabs"] = tab_labels[0]
+            tabs = st.tabs(tab_labels, key="drill_tabs", on_change="rerun")
+            reviews_by_id = {str(r.get("review_id")): r for r in scoped_payload.get("reviews", [])}
+            for tab, theme in zip(tabs, tab_themes):
+                if getattr(tab, "open", True) is False:
+                    continue
+                with tab:
+                    topic = theme["topic"]
                     st.markdown(
-                        "".join(ui.review_card_html(r, mine, keywords=kw_list) for r, mine in page_items),
-                        unsafe_allow_html=True,
+                        f"**{topic}** · 提及 {theme['mentions']} 条（正向 {theme['positive']} / 中性 {theme['neutral']} / 负向 {theme['negative']}）"
+                        f" · 负面提及率 {theme['neg_rate']}% · 优先级分 {theme['priority_score']} · 平均置信度 {theme['avg_confidence']}"
                     )
-                else:
-                    st.markdown(ui.empty_state_html("当前条件下没有评论", "取消勾选「仅看负面评论」或调整全局筛选试试"), unsafe_allow_html=True)
-                if pages > 1:
-                    p1, p2, p3 = st.columns([0.7, 1.2, 0.7], vertical_alignment="center")
-                    with p1:
-                        st.button(
-                            "上一页",
-                            key=f"drill_prev_{topic}",
-                            width="stretch",
-                            disabled=page <= 1,
-                            on_click=_set_page,
-                            args=(page_key, page - 1),
+                    ctrl1, ctrl2 = st.columns([1.0, 2.1], vertical_alignment="center")
+                    with ctrl1:
+                        only_neg = st.checkbox(
+                            "仅看负面评论",
+                            key=f"drill_neg_{topic}",
+                            on_change=_on_only_neg_change,
+                            args=(topic,),
                         )
-                    with p2:
-                        st.caption(f"第 {page} / {pages} 页 · 每页 {DRILL_PAGE_SIZE} 条 · 共 {len(items)} 条")
-                    with p3:
-                        st.button(
-                            "下一页",
-                            key=f"drill_next_{topic}",
-                            width="stretch",
-                            disabled=page >= pages,
-                            on_click=_set_page,
-                            args=(page_key, page + 1),
+                    items: list[tuple[dict, list[dict]]] = []
+                    for rid in sorted(theme.get("mentions_ids", [])):
+                        rid = str(rid)
+                        r = reviews_by_id.get(rid)
+                        if r is None:
+                            continue
+                        mine = [a for a in aspects_by_review.get(rid, []) if a.get("aspect") == topic]
+                        if not mine:
+                            continue
+                        if only_neg and not any(a.get("sentiment") == "negative" for a in mine):
+                            continue
+                        items.append((r, mine))
+                    pages = max(1, (len(items) + DRILL_PAGE_SIZE - 1) // DRILL_PAGE_SIZE)
+                    page_key = f"drill_page_{topic}"
+                    try:
+                        page = int(st.session_state.get(page_key, 1))
+                    except (TypeError, ValueError):
+                        page = 1
+                    page = max(1, min(page, pages))
+                    st.session_state[page_key] = page
+                    page_items = items[(page - 1) * DRILL_PAGE_SIZE: page * DRILL_PAGE_SIZE]
+                    with ctrl2:
+                        scope_txt = f"情感范围：{senti_label} · " if senti_active else ""
+                        st.caption(
+                            f"{scope_txt}命中 {len(items)} 条"
+                            + (f" · 第 {page} / {pages} 页" if pages > 1 else "")
+                            + " · 证据片段在原文中高亮显示"
                         )
+                    if page_items:
+                        st.markdown(
+                            "".join(ui.review_card_html(r, mine, keywords=kw_list) for r, mine in page_items),
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown(ui.empty_state_html("当前条件下没有评论", "取消勾选「仅看负面评论」或调整全局筛选试试"), unsafe_allow_html=True)
+                    if pages > 1:
+                        p1, p2, p3 = st.columns([0.7, 1.2, 0.7], vertical_alignment="center")
+                        with p1:
+                            st.button(
+                                "上一页",
+                                key=f"drill_prev_{topic}",
+                                width="stretch",
+                                disabled=page <= 1,
+                                on_click=_set_page,
+                                args=(page_key, page - 1),
+                            )
+                        with p2:
+                            st.caption(f"第 {page} / {pages} 页 · 每页 {DRILL_PAGE_SIZE} 条 · 共 {len(items)} 条")
+                        with p3:
+                            st.button(
+                                "下一页",
+                                key=f"drill_next_{topic}",
+                                width="stretch",
+                                disabled=page >= pages,
+                                on_click=_set_page,
+                                args=(page_key, page + 1),
+                            )
+
+    # ---- 右侧主题洞察抽屉：点击主题/痛点条形或切换主题筛选后滑出（CSS fixed 定位） ----
+    drawer_topic = st.session_state.get("drawer_topic")
+    if drawer_topic:
+        drawer_detail = topic_drawer_detail(
+            scoped, scope_payload, str(drawer_topic), analysis["meta"].get("scenario")
+        )
+        if drawer_detail:
+            with st.container(key="drawer_panel"):
+                st.markdown(ui.topic_drawer_html(drawer_detail, kw_list), unsafe_allow_html=True)
+                with st.container(horizontal=True, horizontal_alignment="right"):
+                    st.button("收起详情", key="drawer_close", on_click=_close_drawer, icon=":material/close:")
+        else:
+            st.session_state.pop("drawer_topic", None)
 
 
 # ---------------------------------------------------------------------------

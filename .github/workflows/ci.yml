@@ -18,5 +18,20 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Syntax check (Python compile)
+        run: >-
+          python -m compileall -q
+          app.py analytics.py calibration.py cleaning.py config.py decision.py
+          evaluation.py export.py fallback.py insights.py llm_client.py pipeline.py
+          prompts.py schema.py storage.py ui.py tests
+      - name: Secret scan (no hardcoded API keys)
+        run: |
+          if grep -rEn "sk-[A-Za-z0-9]{16,}" --include="*.py" --include="*.md" --include="*.toml" --include="*.yml" .; then
+            echo "::error::Potential hardcoded API key found in repository"
+            exit 1
+          fi
       - name: Run tests
         run: python -m pytest -q
+# 部署说明：Streamlit Community Cloud 已绑定本仓库 main 分支，CI 通过后自动重新部署，
+# 因此不需要在 Actions 中保存部署密钥；LLM_API_KEY / LLM_BASE_URL / LLM_MODEL
+# 统一配置在 Streamlit Cloud 应用 Settings → Secrets（或本地 .env，均不提交）。

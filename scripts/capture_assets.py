@@ -159,6 +159,58 @@ def click_expander(pg: Page, text: str, settle_ms: int = 900) -> bool:
         return False
 
 
+def l5_open(pg: Page):
+    """返回 L5 原文依据折叠面板当前的展开状态；找不到面板返回 None。"""
+    return pg.evaluate(
+        """() => {
+            const ds = [...document.querySelectorAll('details')];
+            const d = ds.find(el => (el.innerText || '').includes('展开主题页签与评论明细'));
+            return d ? d.open : null;
+        }"""
+    )
+
+
+def open_l5(pg: Page) -> bool:
+    """v1.3 起 L5「原文依据与评论明细」默认折叠：截图 / 录制前需要先展开（幂等）。"""
+    try:
+        state = l5_open(pg)
+        if state is False:
+            pg.get_by_text("展开主题页签与评论明细", exact=False).first.click(timeout=4000)
+            pg.wait_for_timeout(900)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [warn] 展开 L5 原文依据失败：{str(exc)[:120]}")
+        return False
+
+
+def open_topic_drawer(pg: Page, topic: str = "节奏") -> bool:
+    """在全局筛选条的主题下拉里选中一个主题，触发右侧主题洞察抽屉。"""
+    try:
+        scroll_top(pg, 0)
+        pg.wait_for_timeout(350)
+        box = pg.locator(".st-key-dash_topic").first
+        box.scroll_into_view_if_needed(timeout=3000)
+        pg.wait_for_timeout(250)
+        box.click(timeout=4000)
+        pg.wait_for_timeout(600)
+        pg.locator('[role="option"]').filter(has_text=topic).first.click(timeout=4000)
+        pg.wait_for_timeout(2600)
+        return pg.locator(".st-key-drawer_panel").count() > 0
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [warn] 打开主题抽屉「{topic}」失败：{str(exc)[:120]}")
+        return False
+
+
+def close_topic_drawer(pg: Page) -> None:
+    """点击抽屉右上「收起详情」，并把主题筛选恢复为「全部主题」。"""
+    try:
+        btn = pg.locator(".st-key-drawer_close button").first
+        btn.click(timeout=4000)
+        pg.wait_for_timeout(1600)
+    except Exception as exc:  # noqa: BLE001
+        print(f"  [warn] 关闭主题抽屉失败：{str(exc)[:120]}")
+
+
 def _metric_value(pg: Page) -> str:
     """读取第一张 KPI 交互卡片（有效评论数）的数值文本，如「66条」。"""
     return str(pg.evaluate("() => document.querySelector('.rl-kpi-value')?.textContent || ''")).strip()
@@ -316,7 +368,21 @@ def capture_screenshots(url: str) -> None:
         pg.set_viewport_size({"width": 1440, "height": 900})
         pg.wait_for_timeout(1000)
 
-        scroll_text_to_top(pg, "原文依据（按主题查看）", offset=50)
+        # v1.3 L1 洞察摘要 + L3 业务优先级列表 + 右侧主题抽屉
+        scroll_sel_to_top(pg, ".st-key-sec_insight", 120)
+        shot("22-insight-priority.png")
+        scroll_sel_to_top(pg, ".st-key-sec_priority", 40)
+        shot("23-priority-list.png")
+        if open_topic_drawer(pg, "节奏"):
+            scroll_sel_to_top(pg, ".st-key-sec_priority", 40)
+            pg.wait_for_timeout(500)
+            shot("24-topic-drawer.png")
+            close_topic_drawer(pg)
+        else:
+            print("  [warn] 未打开主题抽屉，跳过 24-topic-drawer.png")
+
+        open_l5(pg)
+        scroll_text_to_top(pg, "原文依据与评论明细", offset=50)
         shot("04-drilldown.png")
 
         # 15 全局筛选联动：点击环形图「负向」图例 → 命中计数与筛选标签、图表与表格同步
@@ -348,7 +414,8 @@ def capture_screenshots(url: str) -> None:
         hit_txt = pg.locator(".rl-filter-count").inner_text()
         print(f"  keyword hit: {hit_txt!r}, marks={pg.locator('mark.rl-kw').count()}")
         shot("17-keyword-search.png")
-        scroll_text_to_top(pg, "原文依据（按主题查看）", 50)
+        open_l5(pg)
+        scroll_text_to_top(pg, "原文依据与评论明细", 50)
         shot("18-keyword-highlight.png")
         pg.locator(".st-key-chip_remove_keyword button").first.click()
         pg.wait_for_timeout(2400)
@@ -480,7 +547,8 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
         kw_inp.press("Enter")
         pg.wait_for_timeout(2600)
         cap("命中 5 / 66 条：主题排行、负面痛点、摘要表与原文同步过滤，图表标注「当前筛选口径」", 1100)
-        wheel_to_text(pg, "原文依据（按主题查看）", offset=110, duration_ms=1400, steps=22)
+        open_l5(pg)
+        wheel_to_text(pg, "原文依据与评论明细", offset=110, duration_ms=1400, steps=22)
         pg.wait_for_timeout(300)
         cap("原文中搜索词蓝色高亮、主题证据黄色高亮；可与主题页签、情感筛选叠加过滤", 1050)
         wheel_to_sel(pg, ".st-key-dash_filter_card", offset=170, duration_ms=1000, steps=16)

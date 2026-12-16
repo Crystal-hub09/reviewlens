@@ -118,12 +118,14 @@ div[data-testid="stElementContainer"]:has(iframe[title="rl-ux-bridge"]) { displa
 
 /* ---------- 通用卡片（带 key 的容器） ---------- */
 .st-key-sec_sentiment, .st-key-sec_themes, .st-key-sec_trend, .st-key-sec_pains,
-.st-key-sec_summary, .st-key-sec_drilldown, .st-key-dash_filter_card,
+.st-key-sec_summary, .st-key-sec_drilldown, .st-key-sec_priority, .st-key-dash_filter_card,
 .st-key-context_qoq, .st-key-context_alert, .st-key-sec_compare, .st-key-dash_empty {
   background: #FFFFFF; border: 1px solid var(--rl-line); border-radius: var(--rl-radius);
   padding: 16px !important; box-shadow: 0 1px 2px rgba(15,23,42,.04);
   gap: 0.55rem; scroll-margin-top: 78px;
 }
+/* L1 洞察摘要自身已是卡片，外层容器只负责定位，不重复加边框 */
+.st-key-sec_insight { gap: 0 !important; margin: 0 0 2px; }
 .st-key-sec_sentiment, .st-key-sec_themes, .st-key-sec_trend, .st-key-sec_pains { min-height: 420px; }
 .st-key-dash_filter_card { padding: 12px 16px !important; }
 @keyframes rlFlash {
@@ -218,8 +220,8 @@ div[data-testid="stElementContainer"]:has(iframe[title="rl-ux-bridge"]) { displa
 .rl-table-wrap { overflow-x: auto; border: 1px solid var(--rl-line); border-radius: var(--rl-radius); background: #FFFFFF; }
 table.rl-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 13px; color: var(--rl-ink); min-width: 780px; }
 .rl-table thead th {
-  position: relative; background: #F8FAFC; color: #475569; font-weight: 700; font-size: 12px;
-  text-align: left; padding: 9px 10px; border-bottom: 1px solid #E5E7EB; white-space: nowrap; vertical-align: middle;
+  position: relative; background: #EEF2F7; color: #334155; font-weight: 700; font-size: 12px;
+  text-align: left; padding: 9px 10px; border-bottom: 1px solid #DDE4ED; white-space: nowrap; vertical-align: middle;
 }
 .rl-table th.rl-num, .rl-table td.rl-num { text-align: right; }
 .rl-table tbody td { padding: 9px 10px; border-bottom: 1px solid #F1F5F9; vertical-align: top; line-height: 1.55; word-break: break-word; }
@@ -227,6 +229,12 @@ table.rl-table { border-collapse: collapse; width: 100%; table-layout: fixed; fo
 .rl-table tbody tr.rl-row-main:hover { background: #F1F5FA; }
 .rl-table tbody tr.rl-row-main.is-active { background: #EFF6FF; }
 .rl-table tbody tr.rl-row-main.is-active td:first-child { box-shadow: inset 3px 0 0 var(--rl-primary); }
+/* L4 摘要表：按主导情感做极浅行底色，hover 统一整行高亮 */
+.rl-table tbody tr.rl-row-main.row-pos { background: #F7FCF8; }
+.rl-table tbody tr.rl-row-main.row-neg { background: #FFF8F8; }
+.rl-table tbody tr.rl-row-main.row-neu { background: #FFFFFF; }
+.rl-table tbody tr.rl-row-main:hover { background: #EEF4FF; }
+.rl-table tbody tr.rl-row-main.is-active:hover { background: #EFF6FF; }
 .rl-topic-cell { font-weight: 700; color: #111827; }
 .rl-chevron { display: inline-block; width: 12px; margin-right: 3px; color: #94A3B8; transition: transform .18s ease; }
 tr.rl-row-main[aria-expanded="true"] .rl-chevron { transform: rotate(90deg); color: var(--rl-primary); }
@@ -310,6 +318,85 @@ tr.rl-detail-row[hidden] { display: none; }
 .st-key-drill_tabs [role="tab"] p { font-size: 13px; font-weight: 500; white-space: nowrap; }
 .st-key-drill_tabs [role="tab"][aria-selected="true"] p { font-weight: 700; color: var(--rl-primary-ink); }
 
+/* ---------- L1 智能舆情洞察摘要 ---------- */
+.rl-insight {
+  background: linear-gradient(135deg, #F4F8FF 0%, #F8FBFF 58%, #FFFFFF 100%);
+  border: 1px solid #D7E5FF; border-left: 4px solid var(--rl-primary); border-radius: 10px;
+  padding: 15px 18px 14px; box-shadow: 0 2px 10px rgba(37, 99, 235, .07);
+}
+.rl-insight-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 9px; }
+.rl-insight-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: #1D4ED8; letter-spacing: .3px; }
+.rl-insight-kicker::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--rl-primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .14); }
+.rl-insight-scope { font-size: 11.5px; color: #64748B; background: rgba(255, 255, 255, .78); border: 1px solid #DCE7FF; border-radius: 999px; padding: 2px 9px; }
+.rl-insight-alert { display: flex; gap: 9px; align-items: flex-start; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 8px 11px; margin-bottom: 9px; }
+.rl-insight-alert .rl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #DC2626; margin-top: 5px; box-shadow: 0 0 0 3px rgba(220, 38, 38, .14); }
+.rl-insight-alert b { display: block; color: #B91C1C; font-size: 12.5px; margin-bottom: 1px; }
+.rl-insight-alert span { color: #7F1D1D; font-size: 12.5px; line-height: 1.55; }
+.rl-insight-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.rl-insight-list li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 8px; background: rgba(255, 255, 255, .74); border: 1px solid #EAF0F8; }
+.rl-insight-list li.tone-risk { border-color: #FBD5D5; background: rgba(255, 250, 250, .86); }
+.rl-insight-list li.tone-good { border-color: #D5EFDD; }
+.rl-insight-list li.tone-action { border-color: #D6E4FF; }
+.rl-insight-tag { flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; margin-top: 1px; }
+.rl-insight-list li.tone-info .rl-insight-tag { background: #EEF2F7; color: #475569; }
+.rl-insight-list li.tone-risk .rl-insight-tag { background: #FEE2E2; color: #B91C1C; }
+.rl-insight-list li.tone-good .rl-insight-tag { background: #DCFCE7; color: #15803D; }
+.rl-insight-list li.tone-action .rl-insight-tag { background: #DBEAFE; color: #1D4ED8; }
+.rl-insight-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rl-insight-body b { font-size: 13px; color: #1F2937; line-height: 1.45; }
+.rl-insight-body p { margin: 0; font-size: 12.5px; color: #4B5563; line-height: 1.62; }
+.rl-insight-list li.tone-risk b { color: #991B1B; }
+.rl-insight-list li.tone-good b { color: #166534; }
+.rl-insight-list li.tone-action b { color: #1E40AF; }
+.rl-insight-note { font-size: 11.5px; color: #94A3B8; margin-top: 7px; }
+
+/* ---------- L3 负面痛点业务优先级列表 ---------- */
+.rl-pri-list { display: flex; flex-direction: column; gap: 8px; }
+.rl-pri-item {
+  display: flex; gap: 10px; padding: 10px 12px; border: 1px solid #E8EDF5; border-radius: 8px;
+  background: #FFFFFF; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.rl-pri-item:hover { border-color: #CBD5E1; box-shadow: 0 3px 10px rgba(15, 23, 42, .05); }
+.rl-pri-item.is-top { background: linear-gradient(90deg, #FFF6F6, #FFFFFF); border-color: #FCA5A5; }
+.rl-pri-item.is-active { box-shadow: inset 3px 0 0 var(--rl-primary); background: #F7FAFF; }
+.rl-pri-rank { flex: none; width: 22px; padding-top: 2px; font-size: 12px; font-weight: 800; color: #94A3B8; }
+.rl-pri-item.is-top .rl-pri-rank { color: #B91C1C; }
+.rl-pri-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.rl-pri-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.rl-tier { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.rl-tier.block { background: #FEE2E2; color: #B91C1C; }
+.rl-tier.exp { background: #FEF3C7; color: #B45309; }
+.rl-tier.sug { background: #E0EAFF; color: #1D4ED8; }
+.rl-pri-topic { font-size: 13px; font-weight: 700; color: #111827; }
+.rl-pri-meta { font-size: 11.5px; color: #64748B; }
+.rl-pri-quote { font-size: 12.5px; color: #475569; line-height: 1.55; background: #F8FAFC; border-radius: 6px; padding: 5px 8px; }
+.rl-pri-action { font-size: 12px; color: #64748B; line-height: 1.55; }
+.rl-pri-action b { color: #334155; }
+
+/* ---------- 右侧主题洞察抽屉（宽屏浮层；窄屏改为底部面板） ---------- */
+.st-key-drawer_panel {
+  position: fixed; top: 84px; right: 18px; width: 380px; max-height: calc(100vh - 112px);
+  overflow-y: auto; background: #FFFFFF; border: 1px solid #DCE3EE; border-radius: 12px;
+  box-shadow: 0 18px 46px rgba(15, 23, 42, .22); padding: 13px 15px !important; z-index: 99990;
+  scroll-margin-top: 90px; gap: .4rem;
+}
+.rl-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.rl-drawer-title { font-size: 15px; font-weight: 800; color: #0F172A; margin: 0; line-height: 1.4; }
+.rl-drawer-sub { font-size: 11.5px; color: #64748B; margin-top: 2px; }
+.rl-drawer-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 2px; }
+.rl-drawer-stat { background: #F8FAFC; border: 1px solid #EEF2F7; border-radius: 6px; padding: 6px 8px; }
+.rl-drawer-stat span { display: block; font-size: 10.5px; color: #94A3B8; }
+.rl-drawer-stat b { font-size: 13px; color: #1F2937; }
+.rl-drawer-senti-bar { display: flex; height: 7px; border-radius: 999px; overflow: hidden; background: #F1F5F9; margin: 6px 0 2px; }
+.rl-drawer-senti-bar i { display: block; height: 100%; }
+.rl-drawer-section { font-size: 12px; font-weight: 700; color: #334155; margin-top: 7px; }
+.rl-drawer-quote { font-size: 12.5px; line-height: 1.6; color: #374151; background: #F8FAFC; border-left: 3px solid #CBD5E1; border-radius: 0 6px 6px 0; padding: 5px 9px; margin-top: 4px; }
+.rl-drawer-quote.neg { border-left-color: #EF4444; background: #FFF8F8; }
+.rl-drawer-quote.pos { border-left-color: #22C55E; background: #F7FDF9; }
+.rl-drawer-quote small { display: block; color: #94A3B8; font-size: 10.5px; margin-bottom: 1px; }
+.rl-drawer-action { font-size: 12px; line-height: 1.6; color: #475569; background: #EFF6FF; border-radius: 6px; padding: 7px 9px; margin-top: 6px; }
+.st-key-drawer_close button { font-size: 12px !important; min-height: 28px !important; padding: 2px 10px !important; border-radius: 999px !important; }
+
 /* ---------- 响应式：1280 以下图表纵向堆叠 ---------- */
 @media (max-width: 1366px) {
   /* 五列指标在窄屏（1280/1366）下避免数值被省略号截断 */
@@ -327,6 +414,7 @@ tr.rl-detail-row[hidden] { display: none; }
   .rl-kpi-grid { grid-template-columns: 1fr; }
   .rl-cmp-metrics { grid-template-columns: 1fr; }
   .rl-cmp-topics { flex-direction: column; gap: 2px; }
+  .st-key-drawer_panel { top: auto; right: 0; left: 0; bottom: 0; width: 100%; max-height: 58vh; border-radius: 12px 12px 0 0; }
 }
 .stMain button:focus-visible, .stSidebar button:focus-visible { outline: 2px solid var(--rl-primary); outline-offset: 2px; }
 </style>
@@ -660,7 +748,7 @@ def summary_table_html(rows: list[dict], snippets_by_topic: dict[str, list[dict]
         else:
             snip_html = '<div class="rl-detail-title">该主题暂无可展示的原文片段</div>'
         body.append(
-            f'<tr class="rl-row-main{active_cls}" data-row-id="{rid}" data-topic="{esc(topic)}" '
+            f'<tr class="rl-row-main row-{esc(senti_cls)}{active_cls}" data-row-id="{rid}" data-topic="{esc(topic)}" '
             f'data-mentions="{int(row.get("mentions", 0))}" data-negative="{int(row.get("negative", 0))}" '
             f'aria-expanded="false" title="点击展开原文片段">'
             f'<td><span class="rl-chevron">›</span><span class="rl-topic-cell">{esc(topic)}</span></td>'
@@ -673,6 +761,118 @@ def summary_table_html(rows: list[dict], snippets_by_topic: dict[str, list[dict]
             f'<tr class="rl-detail-row" data-detail-for="{rid}" hidden><td colspan="6">{snip_html}</td></tr>'
         )
     return head + "".join(body) + "</tbody></table></div>"
+
+
+def insight_brief_html(brief: dict) -> str:
+    """L1 智能舆情洞察摘要卡片：风险告警条 + 3–5 条编号业务结论。"""
+    source = str(brief.get("source", "rule"))
+    src_label = {"llm": "大模型生成", "rule": "规则引擎", "rule_fallback": "规则兜底"}.get(source, "规则引擎")
+    scope = esc(brief.get("scope", "全部评论"))
+    alert = brief.get("alert")
+    alert_html = ""
+    if isinstance(alert, dict) and str(alert.get("title") or "").strip():
+        alert_html = (
+            '<div class="rl-insight-alert"><span class="rl-dot"></span><div>'
+            f"<b>风险告警 · {esc(alert.get('title', ''))}</b>"
+            f"<span>{esc(alert.get('text', ''))}</span></div></div>"
+        )
+    items: list[str] = []
+    for b in brief.get("bullets", []) or []:
+        tone = str(b.get("tone", "info"))
+        if tone not in ("info", "risk", "good", "action"):
+            tone = "info"
+        items.append(
+            f'<li class="tone-{tone}"><span class="rl-insight-tag">{esc(b.get("tag", "洞察"))}</span>'
+            f'<div class="rl-insight-body"><b>{esc(b.get("title", ""))}</b>'
+            f'<p>{esc(b.get("text", ""))}</p></div></li>'
+        )
+    note = str(brief.get("warning") or "").strip() or "结论基于当前筛选范围的统计与原文证据自动生成，点击指标卡可下钻对应模块。"
+    return (
+        '<section class="rl-insight">'
+        '<div class="rl-insight-head">'
+        '<span class="rl-insight-kicker">智能舆情洞察摘要</span>'
+        f'<span class="rl-insight-scope">{esc(scope)} · {esc(src_label)}</span>'
+        "</div>"
+        f"{alert_html}"
+        f'<ul class="rl-insight-list">{"".join(items)}</ul>'
+        f'<div class="rl-insight-note">{esc(note)}</div>'
+        "</section>"
+    )
+
+
+def priority_list_html(items: list[dict], selected_topic: str | None = None) -> str:
+    """L3 负面痛点业务优先级列表：阻断型 > 体验型 > 建议型，附原声与建议动作。"""
+    if not items:
+        return empty_state_html("当前筛选下暂无负面痛点", "调整情感或时间筛选后查看")
+    tier_cls = {"阻断型": "block", "体验型": "exp", "建议型": "sug"}
+    rows: list[str] = []
+    for i, item in enumerate(items, start=1):
+        topic = str(item.get("topic", ""))
+        tier = str(item.get("tier", "体验型"))
+        cls = f"rl-pri-item{' is-top' if i == 1 else ''}{' is-active' if selected_topic == topic else ''}"
+        quotes = item.get("quotes") or []
+        quote_html = ""
+        if quotes:
+            q0 = quotes[0]
+            quote_html = (
+                '<div class="rl-pri-quote">用户原声：'
+                f"『{esc(str(q0.get('quote', ''))[:46])}』"
+                f"<span class='rl-sub'>{esc(str(q0.get('comment_id', '')))}</span></div>"
+            )
+        rows.append(
+            f'<div class="{cls}" data-pri-topic="{esc(topic)}" data-tier="{esc(tier)}">'
+            f'<div class="rl-pri-rank">{i:02d}</div><div class="rl-pri-body">'
+            '<div class="rl-pri-head">'
+            f'<span class="rl-tier {tier_cls.get(tier, "exp")}">{esc(tier)}</span>'
+            f'<span class="rl-pri-topic">{esc(topic)}</span>'
+            f'<span class="rl-pri-meta">负面 {int(item.get("negative", 0))} 条 · 负面提及率 {item.get("neg_rate", 0)}% · 优先级分 {int(item.get("priority_score", 0))}</span>'
+            "</div>"
+            f"{quote_html}"
+            f'<div class="rl-pri-action"><b>建议动作：</b>{esc(item.get("action", ""))}</div>'
+            "</div></div>"
+        )
+    return f'<div class="rl-pri-list">{"".join(rows)}</div>'
+
+
+def topic_drawer_html(detail: dict, keywords: list[str] | None = None) -> str:
+    """右侧主题洞察抽屉内容：情感分布条 + 核心观点 + 正负典型原声 + 建议动作。"""
+    topic = str(detail.get("topic", ""))
+    tier = str(detail.get("tier", "体验型"))
+    tier_cls = {"阻断型": "block", "体验型": "exp", "建议型": "sug"}.get(tier, "exp")
+    mentions = max(1, int(detail.get("mentions", 0) or 0))
+    pos, neu, neg = int(detail.get("positive", 0)), int(detail.get("neutral", 0)), int(detail.get("negative", 0))
+    pos_w, neu_w, neg_w = pos / mentions * 100, neu / mentions * 100, neg / mentions * 100
+
+    def quote_html(q: dict, kind: str) -> str:
+        ev = str(q.get("quote", ""))
+        text_html = highlight_text(ev, [ev] if ev else None, keywords or [])
+        return (
+            f'<div class="rl-drawer-quote {kind}"><small>{esc(q.get("comment_id", ""))}</small>'
+            f"{text_html}</div>"
+        )
+
+    neg_quotes = "".join(quote_html(q, "neg") for q in (detail.get("negative_quotes") or [])[:2])
+    pos_quotes = "".join(quote_html(q, "pos") for q in (detail.get("positive_quotes") or [])[:2])
+    return (
+        '<div class="rl-drawer-head"><div>'
+        f'<div class="rl-drawer-title">{esc(topic)} <span class="rl-tier {tier_cls}">{esc(tier)}</span></div>'
+        f'<div class="rl-drawer-sub">{esc(detail.get("group", ""))} · 优先级分 {int(detail.get("priority_score", 0))} · 负面提及率 {detail.get("neg_rate", 0)}%</div>'
+        "</div></div>"
+        '<div class="rl-drawer-stats">'
+        f'<div class="rl-drawer-stat"><span>正向</span><b>{pos} 条</b></div>'
+        f'<div class="rl-drawer-stat"><span>中性</span><b>{neu} 条</b></div>'
+        f'<div class="rl-drawer-stat"><span>负向</span><b>{neg} 条</b></div>'
+        "</div>"
+        f'<div class="rl-drawer-senti-bar" title="正向 / 中性 / 负向占比">'
+        f'<i style="width:{pos_w:.1f}%;background:#22C55E"></i>'
+        f'<i style="width:{neu_w:.1f}%;background:#94A3B8"></i>'
+        f'<i style="width:{neg_w:.1f}%;background:#EF4444"></i></div>'
+        '<div class="rl-drawer-section">核心观点</div>'
+        f'<div class="rl-drawer-quote">{esc(detail.get("summary", ""))}</div>'
+        + (f'<div class="rl-drawer-section">负面典型原声</div>{neg_quotes}' if neg_quotes else "")
+        + (f'<div class="rl-drawer-section">正向典型原声</div>{pos_quotes}' if pos_quotes else "")
+        + f'<div class="rl-drawer-section">建议动作</div><div class="rl-drawer-action">{esc(detail.get("action", ""))}</div>'
+    )
 
 
 def review_card_html(

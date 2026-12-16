@@ -124,7 +124,30 @@ def build_weekly_report_messages(scenario_key: str, stats: dict) -> tuple[str, s
 
 
 # ---------------------------------------------------------------------------
-# 4) 行动文案（客服话术 / 产品需求 / 用户安抚）
+# 4) 智能洞察摘要（L1 顶部卡片：3–5 条业务结论 + 风险告警）
+# ---------------------------------------------------------------------------
+def build_insight_messages(scenario_key: str, stats: dict) -> tuple[str, str]:
+    role = SCENARIO_ROLE.get(scenario_key, "用户评论分析助手")
+    system = (
+        f"你是一名{role}。请把给定的口碑统计写成面向业务决策的洞察摘要。\n"
+        f"{NO_FABRICATION}\n"
+        "要求：\n"
+        "1. 输出 3–5 条 bullets，按「口碑现状 → 时段对比 → 最高风险 → 正向亮点 → 业务建议」挑选最重要的 3–5 条；\n"
+        "2. 每条 bullets 包含 tag、tone、title、text：tag 用「口碑现状/时段对比/最高风险/正向亮点/业务建议」；"
+        "tone 只能是 info（现状）、risk（风险）、good（亮点）、action（建议）之一；\n"
+        "3. title 不超过 26 字，text 不超过 90 字，必须给出具体主题名与支撑数字，禁止空话；\n"
+        "4. alert 仅在有明确风险（异常日或对比走弱）时给出，否则为 null；"
+        "alert = {\"level\":\"risk\",\"title\":\"不超过 20 字\",\"text\":\"不超过 70 字\"}；\n"
+        "5. 风险优先按业务分级（阻断型 > 体验型 > 建议型），其次优先级分；不得编造给定统计之外的数字或评论。\n"
+        '只输出 JSON：{"alert":null 或 {"level":"risk","title":"...","text":"..."},'
+        '"bullets":[{"tag":"...","tone":"info","title":"...","text":"..."}]}'
+    )
+    user = "以下是本次分析的统计与代表原文（JSON）：\n" + json.dumps(stats, ensure_ascii=False, indent=1)
+    return system, user
+
+
+# ---------------------------------------------------------------------------
+# 5) 行动文案（客服话术 / 产品需求 / 用户安抚）
 # ---------------------------------------------------------------------------
 ACTION_TYPES: dict[str, str] = {
     "reply": "客服统一回复话术",
@@ -182,5 +205,6 @@ __all__ = [
     "build_extraction_messages",
     "build_summary_messages",
     "build_weekly_report_messages",
+    "build_insight_messages",
     "build_action_messages",
 ]

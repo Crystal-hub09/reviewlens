@@ -16,6 +16,7 @@ from llm_client import LLMClient, LLMError
 from prompts import (
     ACTION_TYPES,
     build_action_messages,
+    build_insight_messages,
     build_summary_messages,
     build_weekly_report_messages,
 )
@@ -518,4 +519,147 @@ def generate_action_text(
             "warning": f"LLM 生成未通过校验（{str(err)[:80]}），已回退为规则模板。",
             "action_type": action_type,
             "label": label,
+        }
+
+
+# ---------------------------------------------------------------------------
+# L1 智能舆情洞察摘要（带数字核验，失败自动回退规则摘要）
+# ---------------------------------------------------------------------------
+def _insight_llm_stats(
+    analysis: dict,
+    payload: dict,
+    scenario_key: str | None,
+    comparison: dict | None,
+    scope_label: str,
+) -> dict:
+    """只把统计与代表原声喂给 LLM，避免它接触全量原文编造结论。"""
+    from decision import prioritize_pains
+
+    k = analysis.get("kpis", {}) or {}
+    q = analysis.get("qoq", {}) or {}
+    trend = analysis.get("trend", {}) or {}
+    stats: dict = {
+        "范围": scope_label,
+        "场景": _scenario_name(scenario_key),
+        "有效评论数": int(k.get("n_valid", 0) or 0),
+        "原始评论数": int(k.get("n_raw", 0) or 0),
+        "失败跳过": int(k.get("n_skipped", 0) or 0),
+        "好评率(%)": float(k.get("good_rate", 0.0) or 0.0),
+        "情感粒度": "二分类" if str(k.get("mode", "three")) == "two" else "三分类",
+    }
+    pcts = (analysis.get("sentiment", {}) or {}).get("pcts", []) or []
+    if len(pcts) >= 2:
+        stats["负面占比(%)"] = round(float(pcts[1] if str(k.get("mode", "three")) == "two" else pcts[-1]), 1)
+    if q.get("available"):
+        stats["前后半段环比"] = {
+            "好评率变化(pp)": q.get("good_delta_pp", 0.0),
+            "负面率变化(pp)": q.get("neg_delta_pp", 0.0),
+            "前段好评率(%)": q.get("good_before", 0.0),
+            "后段好评率(%)": q.get("good_after", 0.0),
+        }
+    if comparison and comparison.get("available"):
+        stats["周期对比"] = {
+            "结论": comparison.get("verdict", ""),
+            "当前期好评率(%)": comparison["current"]["good_rate"],
+            "基准期好评率(%)": comparison["base"]["good_rate"],
+            "好评率变化(pp)": comparison.get("delta_good_pp", 0.0),
+            "负面率变化(pp)": comparison.get("delta_neg_pp", 0.0),
+        }
+    stats["异常日"] = [
+        {"日期": a.get("date", ""), "负面率(%)": a.get("neg_rate", 0), "基线(%)": a.get("baseline", 0), "上升(pp)": a.get("rise_pp", 0), "样本": a.get("total", 0)}
+        for a in trend.get("anomalies", [])[:3]
+    ]
+    stats["重点痛点"] = [
+        {
+            "主题": x["topic"],
+            "业务分级": x["tier"],
+            "负面条数": x["negative"],
+            "负面提及率(%)": round(x["neg_rate"], 1),
+            "优先级分": x["priority_score"],
+            "用户原声": [str(qq.get("quote", "")) for qq in x["quotes"][:2]],
+        }
+        for x in prioritize_pains(analysis, payload, scenario_key, limit=4)
+    ]
+    pos_themes = sorted(
+        [t for t in analysis.get("themes", []) or [] if int(t.get("positive", 0) or 0) > 0],
+        key=lambda t: (-int(t.get("positive", 0)), -float(t.get("pos_rate", 0.0)), t["topic"]),
+    )[:3]
+    stats["正向主题"] = [
+        {
+            "主题": t["topic"],
+            "正向条数": t["positive"],
+            "提及条数": t["mentions"],
+            "原声": [str(qq.get("quote", "")) for qq in quotes_for_topic(payload, t["topic"], "positive", 1)],
+        }
+        for t in pos_themes
+    ]
+    return stats
+
+
+def generate_insight_brief(
+    analysis: dict,
+    payload: dict,
+    client: LLMClient | None = None,
+    *,
+    comparison: dict | None = None,
+    scope_label: str = "全部评论",
+) -> dict:
+    """生成顶部洞察摘要；无 Key 用规则版，有 Key 走 LLM 并做结构与数字核验。"""
+    from decision import build_rule_insight_brief
+
+    scenario_key = analysis["meta"].get("scenario", "movie")
+    fallback = build_rule_insight_brief(
+        analysis, payload, scenario_key, comparison=comparison, scope_label=scope_label
+    )
+    client, _cfg = _make_client(client)
+    if client is None:
+        return {**fallback, "source": "rule", "model": "rule-template", "warning": ""}
+
+    stats = _insight_llm_stats(analysis, payload, scenario_key, comparison, scope_label)
+    system, user = build_insight_messages(scenario_key, stats)
+    try:
+        parsed, _usage = client.complete_json(system, user, max_tokens=800, temperature=0.0)
+        if not isinstance(parsed, dict):
+            raise LLMError("输出不是 JSON 对象")
+        raw_bullets = parsed.get("bullets")
+        if not isinstance(raw_bullets, list) or not (3 <= len(raw_bullets) <= 5):
+            raise LLMError("洞察条数不在 3–5 条之间")
+        bullets: list[dict] = []
+        tones = {"info", "risk", "good", "action"}
+        for item in raw_bullets:
+            if not isinstance(item, dict):
+                raise LLMError("洞察条目格式错误")
+            tag = str(item.get("tag") or "").strip()[:12]
+            title = str(item.get("title") or "").strip()[:40]
+            text = str(item.get("text") or "").strip()[:160]
+            tone = str(item.get("tone") or "info").strip()
+            if not tag or not title or not text:
+                raise LLMError("洞察条目缺少字段")
+            bullets.append({"tag": tag, "tone": tone if tone in tones else "info", "title": title, "text": text})
+        alert = None
+        raw_alert = parsed.get("alert")
+        if isinstance(raw_alert, dict) and str(raw_alert.get("title") or "").strip():
+            alert = {
+                "level": "risk",
+                "title": str(raw_alert.get("title") or "").strip()[:30],
+                "text": str(raw_alert.get("text") or "").strip()[:120],
+            }
+        checked = " ".join([b["title"] + " " + b["text"] for b in bullets] + ([alert["title"] + " " + alert["text"]] if alert else []))
+        bad = find_unverified_numbers(checked, stats)
+        if bad:
+            raise LLMError(f"出现输入外的数字：{'、'.join(bad[:3])}")
+        return {
+            "scope": scope_label,
+            "source": "llm",
+            "model": client.model,
+            "warning": "",
+            "alert": alert,
+            "bullets": bullets,
+        }
+    except Exception as err:
+        return {
+            **fallback,
+            "source": "rule_fallback",
+            "model": "rule-template",
+            "warning": f"LLM 摘要未通过校验（{str(err)[:80]}），已回退为规则洞察。",
         }

@@ -1,6 +1,6 @@
-# ReviewLens（口碑透镜）PRD v2.1
+# ReviewLens（口碑透镜）PRD v2.2
 
-> 版本：v2.1 · 2026-12-16（v2.0 为 12-15 功能基线；v2.1 补充 v1.2 分析闭环升级：关键词检索 / 时间筛选与周期对比 / 人工校准 / Excel 与粘贴导入）
+> 版本：v2.2 · 2026-12-16（v2.0 为 12-15 功能基线；v2.1 补充 v1.2 分析闭环升级：关键词检索 / 时间筛选与周期对比 / 人工校准 / Excel 与粘贴导入；v2.2 补充 v1.3 B 端决策看板改造：L1–L5 五级视觉分层 / 洞察摘要 / 业务分级优先级列表 / 主题洞察抽屉 / CI 规范）
 > 定位：应届生求职 **AI 应用开发实习生** 的 GitHub 作品集项目（同时可作为数据分析岗位作品）
 > 交付形态：可运行 Streamlit 应用 + 预计算示例首屏 + README + 60–90 秒演示视频 + 在线体验链接
 > 开发方式：vibe coding（AI 辅助编程），5 天单人交付（后续 v1.1 交互升级、v1.2 分析闭环升级）
@@ -13,11 +13,12 @@
 - **仓库名**：`reviewlens`
 - **默认场景**：影视短评（贴合目标公司「AI + 创意/影视」业务），另内置电商商品评论、APP 用户反馈。
 - **技术栈**：Python 3.11+ / Streamlit / pandas / Plotly / SQLite / OpenAI 兼容 LLM API（DeepSeek 或通义）/ Pydantic / pytest。
-- **核心卖点（面试讲这四点）**：
+- **核心卖点（面试讲这五点）**：
   1. **结论可溯源**：每个指标、每条摘要、每个任务都能下钻到 `comment_id` 和原文证据片段。
   2. **质量可验证**：60 条人工标注评测集 + 混淆矩阵 + 页面现场抽标，公开承认误差。
   3. **数字先算、LLM 只写文案**：统计全部由代码完成，Prompt 禁止编造，杜绝"AI 瞎编报告"。
   4. **不黑屏**：首屏预计算秒开；无 API Key 自动切换规则降级模式并明确标注。
+  5. **面向业务决策的信息层级（v1.3）**：固定阅读顺序「洞察摘要 → 筛选 → 核心指标 → 图表 → 痛点优先级 → 摘要表 → 折叠明细」，负面痛点按「阻断型 > 体验型 > 建议型」分级排序并给建议动作，支持主题抽屉与全局筛选联动。
 
 ### 明确不做（写进 README，避免被问）
 爬虫 / 全网舆情监控 / 实时告警推送；图像、视频多模态；用户权限与多租户；模型微调；复杂自定义前端与动效；PDF/Word 导出（P2）。
@@ -67,7 +68,8 @@ reviewlens/
 ├─ fallback.py             # 无 Key / 调用失败时的规则降级引擎
 ├─ analytics.py            # 指标聚合：KPI、主题、趋势、环比、异常、priority_score；统一筛选 filter_payload（关键词 AND / 日期 / 情感 / 主题）与周期对比 compare_periods
 ├─ calibration.py          # 人工校准叠加（情感 / 主题）、校准样本 JSONL、变更摘要
-├─ insights.py             # 基于统计与证据的周报 / 任务 / 话术 / 摘要生成
+├─ insights.py             # 基于统计与证据的周报 / 任务 / 话术 / 摘要 / 洞察摘要生成（LLM + 数字核验 + 规则兜底）
+├─ decision.py             # 业务决策层（v1.3）：业务分级映射与痛点优先级排序、L1 规则洞察摘要、主题抽屉详情
 ├─ evaluation.py           # 一致率、混淆矩阵、低置信度占比、现场抽标
 ├─ export.py               # CSV(utf-8-sig) / Excel(openpyxl，两 sheet) / Markdown 报告导出（含周期对比结论）
 ├─ storage.py              # SQLite：runs / reviews / aspects / cache / task_status / calibrations
@@ -82,12 +84,14 @@ reviewlens/
 │  ├─ gen_demo_data.py     # 可复现生成 3 套合成示例数据
 │  ├─ precompute_demo.py   # 生成 demo 预计算结果
 │  ├─ eval_report.py       # 生成 docs/eval_report.md
-│  └─ capture_assets.py    # Playwright + 本机 Edge 自动生成 21 张截图、预览 GIF、80.8 秒演示视频（仅素材生成用）
-├─ tests/                  # 88 个 pytest 用例（离线，含 13 个 AppTest + 10 个 ui.py 单测）
+│  └─ capture_assets.py    # Playwright + 本机 Edge 自动生成 24 张截图、预览 GIF、80.8 秒演示视频（仅素材生成用）
+├─ tests/                  # 95 个 pytest 用例（离线，含 16 个 AppTest + 10 个 ui.py 单测 + 7 个 decision 用例）
 ├─ docs/
-│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md / release_notes_v1.1.0.md / release_notes_v1.2.0.md
-│  ├─ images/              # 21 张界面静帧（1440×900，含全页长图；17–21 为 v1.2 新增）
+│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md ~ release_notes_v1.3.0.md
+│  ├─ images/              # 24 张界面静帧（1440×900，含全页长图；17–21 为 v1.2 新增，22–24 为 v1.3 新增）
+│  ├─ test_reviews_movie.csv # 95 条影视短评测试 CSV（覆盖关键词 / 时间范围 / 周期对比 / 校准）
 │  └─ video/               # reviewlens-demo.mp4（80.8s，中文字幕）、reviewlens-preview.gif、timings.json
+├─ .github/workflows/ci.yml # CI：依赖安装 → compileall 语法校验 + 密钥扫描 → pytest
 ├─ .devcontainer/          # 开发容器配置
 ├─ requirements.txt / .env.example / .gitignore / LICENSE / README.md
 └─ .github/workflows/ci.yml
@@ -167,6 +171,25 @@ reviewlens/
 **导航**：主区使用横向 `st.radio`（`key="nav"`）并样式化为分段 Tab（选中项加粗 + 白底 + 底部主题色下划线）；右侧全局「导入我的数据」主按钮；受 Streamlit 限制，控件状态通过 `_go_nav` 中转键在下一轮渲染前生效，页面切换带淡入过渡；仅渲染当前页（懒加载）。
 **全局**：`layout="wide"`；情感粒度与主题展示数量为纯统计参数，修改后立即生效（不重跑 LLM）；切换功能区不重算；`st.session_state` 保存 `result_payload / raw_df / clean_df / clean_report / weekly_report / action_results / live_eval_result`，看板筛选状态 `dash_sentiment / dash_topic / dash_keyword / dash_date_range / cmp_cur / cmp_base / drill_tabs / drill_page_*`，以及校准签名 `_calib_sig` 与导出缓存 `_dash_export_cache`。顶栏数据来源区分 `示例数据 / 上传文件 / 粘贴文本`。
 
+### 6.0 决策看板信息架构与五级视觉分层（v1.3）
+
+面向业务读者的固定阅读顺序：**L1 洞察摘要 → 全局筛选条 → L2 核心指标 → 图表与周期对比 → L3 痛点优先级 → L4 观点摘要表 → L5 原文依据（默认折叠）**；左侧栏仅保留低频配置，全局筛选条从 KPI 之后移到 KPI 之前。
+
+| 层级 | 模块 | 实现要点 |
+|---|---|---|
+| **L1** | 智能舆情洞察摘要（`sec_insight`） | 独立卡片（浅蓝渐变底 + 左侧主色边），输出 3–5 条业务结论与风险告警：口碑现状、时段对比、最高风险、正向亮点、优化建议；每条带标签胶囊与 tone（info / risk / good / action），告警条浅红底 + 红点；无 Key 走 `decision.build_rule_insight_brief` 规则摘要并标注「规则引擎」，有 Key 走 `insights.generate_insight_brief`（结构校验 + 数字核验，失败回退规则版）；按筛选范围缓存 |
+| **L2** | KPI 卡组（4 张） | 大号主色数值 + 小号灰色标签 + 涨跌/异常徽章（绿好红坏）+ 异常预警标识；点击平滑滚动定位模块并高亮；异常指标标红 |
+| **L3** | 负面痛点业务优先级（`sec_priority`） | 按「阻断型 > 体验型 > 建议型」分级排序（同级再按 `priority_score`）；每项含序号、分级胶囊、主题、负面条数 / 负面提及率 / 优先级分、用户原声、建议动作；TOP1 红渐变高亮；点击整项 / 顶部条形图选中主题并打开右侧抽屉；负面痛点条形图 TOP1 实色、其余降低透明度，hover 显示业务分级 |
+| **L4** | 高频观点摘要表 | 表头底色加深加粗（`#EEF2F7`）；正向行浅绿 / 负面行浅红 / 中性浅灰底色，hover 整行高亮 `#EEF4FF`；表头点击排序、拖拽列宽、行内展开原文 |
+| **L5** | 配置与原文依据 | 原文依据整体包进 `st.expander("展开主题页签与评论明细")` 默认折叠，仅溯源时展开（打开主题抽屉时自动展开）；筛选条置顶为唯一高频操作入口；黄色规则提示条可关闭，空状态与「样本不足」用浅灰弱化小字 |
+
+**右侧主题洞察抽屉**：点击主题排行条形 / 痛点条形 / 业务优先级项后，以固定浮层（Streamlit 无原生抽屉，`st.container(key="drawer_panel")` + `position: fixed; top:84px; right:18px; width:380px`，≤900px 变底部面板）展示该主题的情感分布条、核心观点、正 / 负面典型原声、建议动作；状态 `st.session_state["drawer_topic"]`，切换主题、清空筛选、复位筛选时同步收起；由 `decision.topic_drawer_detail` 生成数据、`ui.topic_drawer_html` 渲染。
+
+**业务分级与排序（`decision.py`）**
+- 固定映射 `TIER_BY_SCENARIO`（影视「故事逻辑」、电商「功能性能 / 包装破损 / 退换货」、APP「稳定性闪退 / 登录注册 / 会员付费 / 扣费退款」→ 阻断型；其余按业务语义分体验型 / 建议型），未命中走关键词兜底（如「质量 / 退款 / 无法 / 崩溃 / 虚假」→ 阻断型）；无场景信息默认建议型。
+- 排序 key：`(-tier_rank, -priority_score, -negative, -neg_rate, topic)`；同一分级内沿用 `priority_score`。
+- 规则洞察摘要 `build_rule_insight_brief` 输出 `{scope, source:"rule", alert:{level,title,text}|None, bullets:[{tag,tone,title,text}]}`；LLM 版输出同样结构（`source:"llm"`），校验 3–5 条、tone 枚举与数字必须来自输入统计，否则回退规则版并附 warning。
+
 ### Tab 1 核心看板（默认）
 - **KPI 交互卡片（4 张，`ui.kpi_grid_html`）**：有效评论数（原始/去重/跳过）、整体好评率（附环比 delta）、高频主题 TOP1（提及数、占比）、最高发负面痛点（负面条数、负面提及率）；hover 阴影上浮 + 轻微缩放，点击平滑滚动并高亮对应模块（`rl-flash`）；下方为**效率对比条**（本次分析 N 条、工具耗时 X s、人工预估 N×30s、提效倍数 = 人工/实际，注明"按 30 秒/条估算"）。
 - **系统提示条**：未配置 Key / 规则降级 / 大模型全部失败时显示，右上角 × 关闭后本次会话不再显示，切换场景、重跑分析或修改参数后复现。
@@ -213,6 +236,7 @@ reviewlens/
 - **设计令牌**：`--rl-primary #2563EB`、`--rl-ink #1F2937`、`--rl-muted #6B7280`、`--rl-faint #94A3B8`、`--rl-line #E8EBF0`、圆角 8px；卡片统一 16px 内边距 + 极淡投影，模块间距 12–20px；模块标题 16px 加粗、指标数值 24px 加粗主色、辅助说明 12px 浅灰。
 - **父页面桥接**：Streamlit 无法直接向前端注入事件脚本，`ui.bind_parent_behaviors()` 用 1px 高的同源 `st.iframe` 执行一次 `PARENT_SCRIPT`，以 `window.parent.document` 事件委托绑定复制 / 滚动高亮 / 表格排序、展开、列宽拖拽 / 窄屏自动折叠；iframe 容器用 CSS 隐藏，不占布局。
 - **v1.2 交互细节**：关键按钮带 Material 图标（导出报告 / 导入我的数据 / 开始分析 / 导出 CSV / 导出 Excel / 保存校准 / 撤销校准 / 导出 JSONL）；筛选标签统一蓝色胶囊（`#EFF6FF/#BFDBFE/#1D4ED8`）；系统提示条紧凑化（13px 字号、收紧 padding）；筛选条列宽上排 `[2.0, 1.45, 1.95]`、下排 `[1.5, 1.85, 1.75]` 且导出按钮高 34px，保证 1366×768 不折行；周期对比卡（`.rl-cmp-*`）置于四图之后；`button:focus-visible` 主题色焦点环。
+- **v1.3 决策看板细节**：洞察摘要卡片 `.rl-insight*`（渐变底、告警条、tone 标签）；业务优先级列表 `.rl-pri-list/.rl-pri-item`（序号、分级胶囊 `.rl-tier.block/.exp/.sug`、TOP1 `.is-top` 红渐变、选中 `.is-active`）；主题抽屉 `.st-key-drawer_panel` 固定浮层（`top:84px; right:18px; width:380px; max-height: calc(100vh - 112px); overflow-y:auto; z-index:99990`，≤900px 改底部面板），`.st-key-drawer_close` 收起码；摘要表行 class `row-pos/row-neg/row-neu` 浅底色 + hover `#EEF4FF`；`sec_insight` 卡片间距收紧（`.st-key-sec_insight { gap:0; margin:0 0 2px }`）；L5 原文依据默认折叠。
 - **响应式**：`max-width: 1366px` 时质量校验等 `stMetricValue` 五列指标字号自适应（1.35rem）避免省略号截断；`max-width: 1280px` 时图表 2×2 纵向堆叠、KPI 2 列，首次进入自动收起侧栏；`max-width: 900px` 时周期对比指标与主题增减单列；1366×768 下无横向滚动，首屏可见标题、控制区、4 张 KPI、效率条、筛选条与环比 / 预警。
 - **导出**：看板筛选条右上角「导出 CSV」（UTF-8-SIG）/「导出 Excel」（`export.excel_bytes`，`openpyxl` 写入「筛选结果」「筛选说明」两个 sheet；筛选说明含情感 / 主题 / 时间范围 / 关键词 / 命中数 / 运行模式等）；顶栏保留「导出报告 (MD)」；校准样本 JSONL；评论级 / 方面级 / 失败记录 / 任务清单 CSV。
 - **依赖**：`requirements.txt` 在原有 Streamlit / pandas / plotly / pydantic / openai 之外增加 `openpyxl>=3.1`。
@@ -238,6 +262,8 @@ reviewlens/
 | 关键词搜索 | 清洗后原文大小写不敏感子串匹配；空格分隔多词同时包含（AND）；多个词用空格拆分、小写去重 | 空关键词不筛选；命中评论参与主题 / 痛点 / 摘要 / 原文 scoped 聚合 |
 | 时间范围筛选 | 评论日期闭区间 `[start, end]`（ISO 日期规范化，起止反转自动交换）；默认全量 | 启用筛选时无日期评论不计入；起止超出数据边界自动回退全量 |
 | 周期对比 | `default_compare_ranges`：当前期 = 最近 7 天、基准期 = 紧邻前 7 天（跨度不足按中点切分，单日返回不可用）；`signal = Δ好评率pp − Δ负面率pp`（`delta_good_pp` / `delta_neg_pp`），`abs(signal) < 1.0` → 基本持平，> 0 → 改善，< 0 → 走弱；主题按去重评论 ID 集合统计提及 / 负面变化 | 仅统计落在各区间且有日期的评论；报告仅 `available` 时写入「周期对比」条目 |
+| 负面痛点业务分级与排序（v1.3） | `decision.classify_business_tier`：先按场景固定映射表 `TIER_BY_SCENARIO[scenario][topic]`，未命中按主题关键词兜底，默认建议型；排序 key `(-tier_rank, -priority_score, -negative, -neg_rate, topic)`，`TIER_RANK = {阻断型:3, 体验型:2, 建议型:1}` | 仅影响看板展示与决策列表顺序，不改动 `analytics` 原始指标；分级列表默认取前 6 项（`prioritize_pains` 上限 8） |
+| 洞察摘要（v1.3） | 规则版由确定性统计拼装 3–5 条（口碑现状 / 时段对比 / 最高风险 / 正向亮点 / 优化建议），附 `alert`（有异常预警时）；LLM 版只喂统计 JSON 与代表原声，输出 `{alert, bullets:[{tag,tone,title,text}]}`，校验 3–5 条、`tone ∈ {info,risk,good,action}` 且文案数字必须存在于输入统计 | 校验失败回退规则版并附 `warning`；按筛选范围缓存 |
 | 人工校准 | 情感：覆盖 `overall_sentiment` 并设 `calibrated=True`、`confidence=1.0`；主题：`topics` 为 `None` 时只改情感保留原 aspects；`[]` 时移除全部 aspects；人工主题 aspect 带 `manual=True`、`evidence=""`、`sentiment=校准情感`、`confidence=1.0` | 只叠加在有效 payload；原始 `result_payload` 与评测基线不变；空校准直接复用原对象 |
 
 ---
@@ -249,6 +275,7 @@ reviewlens/
 - **摘要 Prompt**：输入 = 某主题 TOP 5 证据片段 + 统计数字；输出 ≤ 60 字摘要，须点明正/负倾向，不得出现输入外的事实。
 - **周报 Prompt**：输入 = KPI、TOP3 好评/痛点及证据；输出固定 4 段；禁止编造数字与评论。
 - **行动文案 Prompt**：输入 = 选定痛点主题的统计 + 3–5 条负面原评；分别输出客服话术 / 需求描述 / 安抚文案；结尾列引用 comment_id。
+- **洞察摘要 Prompt（v1.3，`build_insight_messages`）**：输入 = 当前筛选范围的统计 JSON（含 KPI、时段对比、异常、痛点分级、好评/负面原声）；要求输出 `{alert, bullets:[{tag,tone,title,text}]}` 3–5 条、`tone ∈ info/risk/good/action`，禁止编造数字与评论；生成后做结构校验与数字核验。
 - **防幻觉三件套**：①只喂必要数据 ②要求引用 ID ③输出后检查其中出现的数字是否都来自输入（简单字符串比对，失败重试一次）。
 - 场景差异只体现在「枚举 + 少量措辞」，模板结构共用，避免三份漂移。
 
@@ -282,7 +309,7 @@ reviewlens/
 | **D2** | schema + prompts + llm_client（重试/缓存）+ pipeline（进度/失败跳过）+ fallback；生成 3 套预计算结果 | 点「开始分析」有进度与失败统计；断网/无 Key 自动降级；`scripts/precompute_demo.py` 产出 demo JSON |
 | **D3** | analytics（KPI/环比/异常/priority）+ 看板 4 图 + 摘要表 + 下钻；首屏预计算秒开；参数切换生效 | 看板完整渲染、点击主题联动原评、KPI 与口径一致、TOP N/粒度切换正确 |
 | **D4** | 溯源质检（golden labels、eval、混淆矩阵、现场抽标）+ 行动中心（周报/任务/话术/报告导出）+ CSV 导出 | 质检数字可复现；周报/任务/话术均可生成并复制；Markdown 报告可下载且含附录 |
-| **D5** | pytest 全绿（首版 62 个，后续迭代至 88 个）+ GitHub Actions CI + README（含局限/评测/竞品对标/AI 协作记录）+ 截图/GIF + 60–90s 视频 + Streamlit Cloud 部署 + 代码清理 | CI 绿；README 能让陌生人跑起来；在线链接可访问；视频可播放；无 Key 不泄露 |
+| **D5** | pytest 全绿（首版 62 个，后续迭代至 95 个）+ GitHub Actions CI + README（含局限/评测/竞品对标/AI 协作记录）+ 截图/GIF + 60–90s 视频 + Streamlit Cloud 部署 + 代码清理 | CI 绿；README 能让陌生人跑起来；在线链接可访问；视频可播放；无 Key 不泄露 |
 
 > 止损线：D3 结束必须端到端跑通；若延期，砍图表美化与 P1，不砍「分析→看板→质检→行动」主链路。
 
@@ -305,7 +332,8 @@ reviewlens/
   10. 本地运行（3 条命令）+ 环境变量 + Streamlit Cloud 部署说明
   11. 目录结构 + 数据来源与合规声明（示例数据为合成）
 - **禁止入库**：`.env`、`.streamlit/secrets.toml`、`data/app.db`、任何 API Key。
-- **发布**：打 tag `v1.0.0` 并建 Release，附演示视频或网盘链接；仓库组图放 `docs/images/`。
+- **CI 规范（v1.3）**：`.github/workflows/ci.yml` 依次执行依赖安装 → `python -m compileall` 语法校验（全部模块与 tests）→ 明文密钥扫描（`sk-` 模式，命中即失败）→ `pytest -q`；部署依赖 Streamlit Cloud 与仓库 `main` 绑定自动重新部署，不在 Actions 中保存部署密钥；API Key 只放 Streamlit Cloud Settings → Secrets 或本机 `.env`。
+- **发布**：打 tag `v1.0.0`（及 `v1.1.0` / `v1.2.0` / `v1.3.0`）并建 Release，附演示视频或网盘链接；仓库组图放 `docs/images/`。
 
 ---
 
@@ -319,6 +347,7 @@ reviewlens/
 - [ ] README 按 §12 完成，含局限、竞品对标与 AI 协作记录
 - [ ] 在线 Demo 可访问；演示视频 60–90 秒；仓库无密钥泄露
 - [ ] v1.1 / v1.2 迭代（全局筛选联动、关键词检索、时间范围与周期对比、人工校准、Excel / 粘贴导入）口径与 README 一致，新增测试纳入 `pytest` 与 CI
+- [ ] v1.3 决策看板改造（L1 洞察摘要 / L2 KPI 徽章 / L3 业务优先级列表与分级条形高亮 / L4 摘要表底色与 hover / L5 默认折叠 + 右侧主题抽屉 + 筛选条置顶 + CI 语法校验与密钥扫描），规则洞察摘要口径写入 PRD 与 README，新增 `decision.py` 测试纳入 `pytest` 与 CI
 
 ---
 
