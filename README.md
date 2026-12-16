@@ -349,6 +349,7 @@ python scripts/capture_assets.py --url http://localhost:8512 --mode all   # shot
 - [x] Release v1.1.0 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.1.0
 - [x] Release v1.2.0 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.2.0（tag `v1.2.0`）
 - [x] Release v1.3.0 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.3.0（tag `v1.3.0`）
+- [x] Release v1.3.1 已发布：https://github.com/Crystal-hub09/reviewlens/releases/tag/v1.3.1（tag `v1.3.1`，导入工作台重构）
 
 ## 目录结构
 
