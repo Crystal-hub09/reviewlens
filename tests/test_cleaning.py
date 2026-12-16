@@ -136,14 +136,16 @@ def test_text_to_dataframe_splits_lines_and_rejects_empty():
 def test_app_paste_text_import_then_analyze():
     app_path = Path(__file__).resolve().parents[1] / "app.py"
     at = AppTest.from_file(str(app_path), default_timeout=90).run()
-    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据与标签").run()
+    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据导入").run()
+    [b for b in at.button if b.key == "import_paste_toggle"][0].click().run()
     at.text_area[0].set_value("节奏紧凑，演员在线，推荐。\n剧情逻辑混乱，结尾太仓促了。\n画面很美，但节奏偏慢。").run()
     [b for b in at.button if b.label == "导入粘贴文本并继续"][0].click().run()
     assert len(at.exception) == 0
     md = " ".join(m.value for m in at.markdown)
-    assert "当前数据：粘贴文本，共 3 行" in md
-    assert any("粘贴文本" in m.value for m in at.markdown if "数据来源" in m.value)
-    [b for b in at.button if b.label == "开始分析"][0].click().run()
+    assert "待分析 · 尚未替换看板" in md
+    assert "粘贴文本" in md and "3 行" in md
+    assert "待分析数据" in md and "粘贴文本 · 3 条" in md
+    [b for b in at.button if b.label.startswith("开始分析（")][0].click().run()
     assert len(at.exception) == 0
     assert "有效评论数</span><span class=\"rl-kpi-value\">3<small>条</small>" in " ".join(m.value for m in at.markdown)
 
@@ -171,7 +173,7 @@ def test_app_smoke_default_and_scenario_switch():
     at = AppTest.from_file(str(app_path), default_timeout=60).run()
     assert len(at.exception) == 0
     nav = [r for r in at.radio if r.label == "页面导航"][0]
-    assert list(nav.options) == ["核心看板", "数据与标签", "溯源质检", "AI 行动中心"]
+    assert list(nav.options) == ["核心看板", "数据导入", "溯源质检", "AI 行动中心"]
     kpi_md = " ".join(m.value for m in at.markdown)
     assert '有效评论数</span><span class="rl-kpi-value">66<small>条</small>' in kpi_md
     assert '整体好评率</span><span class="rl-kpi-value">45.5%' in kpi_md

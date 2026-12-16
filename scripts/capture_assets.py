@@ -128,7 +128,7 @@ def wheel_to(pg: Page, target_y: int, duration_ms: int = 2400, steps: int = 30) 
 
 
 def click_nav(pg: Page, name: str) -> None:
-    """点击主区横向导航（核心看板 / 数据与标签 / 溯源质检 / AI 行动中心）。"""
+    """点击主区横向导航（核心看板 / 数据导入 / 溯源质检 / AI 行动中心）。"""
     pg.locator(".st-key-nav").get_by_text(name, exact=True).click()
     pg.wait_for_timeout(2300)
     scroll_top(pg, 0)
@@ -424,12 +424,16 @@ def capture_screenshots(url: str) -> None:
         scroll_sel_to_top(pg, ".st-key-sec_compare", 12)
         shot("19-period-compare.png")
 
-        # 05-07 数据与标签
-        click_nav(pg, "数据与标签")
+        # 05-07 数据导入工作台（单屏：页头 + 拖放卡 + 识别摘要 + 吸底操作条）
+        click_nav(pg, "数据导入")
         shot("05-data-import.png")
 
-        scroll_top(pg, 620)
+        click_expander(pg, "查看清洗明细与预览")
+        pg.wait_for_timeout(700)
+        scroll_text_to_top(pg, "清洗检查", offset=150)
         shot("06-clean-report.png")
+        click_expander(pg, "查看清洗明细与预览")
+        pg.wait_for_timeout(500)
 
         click_expander(pg, "查看当前场景的标签体系")
         pg.wait_for_timeout(600)
@@ -490,15 +494,15 @@ def capture_screenshots(url: str) -> None:
         shot("14-report-preview.png")
 
         # 21 数据接入扩展：粘贴评论文本快速试跑（每行一条，自动编号与字段映射）
-        click_nav(pg, "数据与标签")
-        pg.get_by_text("没有文件？直接粘贴评论文本", exact=False).first.click()
+        click_nav(pg, "数据导入")
+        pg.locator(".st-key-import_paste_toggle button").first.click()
         pg.wait_for_timeout(800)
         ta = pg.locator(".st-key-paste_text textarea")
         ta.fill("节奏紧凑，演员在线，推荐。\n剧情逻辑混乱，结尾太仓促了。\n画面很美，但节奏偏慢。")
         pg.locator(".st-key-btn_import_paste button").first.click()
         pg.wait_for_timeout(3000)
         body = pg.locator('[data-testid="stMain"]').inner_text()
-        print("  paste import:", "当前数据：粘贴文本，共 3 行" in body)
+        print("  paste import:", "待分析 · 尚未替换看板" in body and "粘贴文本" in body)
         shot("21-paste-import.png")
 
         browser.close()
@@ -594,20 +598,19 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
         wheel_to(pg, scroll_height(pg), 1650)
         pg.wait_for_timeout(850)
 
-        # 数据与标签：CSV / Excel 上传 + 粘贴文本
-        cap("数据与标签：支持 CSV / Excel 上传，也可以直接粘贴评论文本每行一条试跑；固定标签体系保证跨期口径一致", 400)
-        click_nav(pg, "数据与标签")
+        # 数据导入工作台：上传 / 粘贴 → 自动识别 → 吸底「开始分析」
+        cap("数据导入：单屏工作台 —— 上传 CSV / Excel 或粘贴文本，字段映射与清洗结果自动识别，主操作「开始分析」始终吸底可见", 400)
+        click_nav(pg, "数据导入")
         pg.wait_for_timeout(550)
-        wheel_to_text(pg, "没有文件？直接粘贴评论文本", offset=250, duration_ms=1200, steps=20)
-        pg.wait_for_timeout(200)
-        pg.get_by_text("没有文件？直接粘贴评论文本", exact=False).first.click()
+        pg.locator(".st-key-import_paste_toggle button").first.click()
         pg.wait_for_timeout(550)
         ta = pg.locator(".st-key-paste_text textarea")
         ta.fill("节奏紧凑，演员在线，推荐。\n剧情逻辑混乱，结尾太仓促了。\n画面很美，但节奏偏慢。")
         pg.wait_for_timeout(450)
-        cap("没有现成 CSV？直接粘贴文本（每行一条，自动编号 P0001…）并映射字段，快速试跑", 950)
-        pg.get_by_text("没有文件？直接粘贴评论文本", exact=False).first.click()
-        pg.wait_for_timeout(400)
+        cap("没有现成 CSV？粘贴文本（每行一条，自动编号 P0001…），自动匹配字段并给出清洗摘要", 950)
+        pg.locator(".st-key-btn_import_paste button").first.click()
+        pg.wait_for_timeout(1800)
+        cap("上传 / 粘贴后先进入「待分析」态：核对摘要后点吸底的「开始分析」才会替换看板，也可随时取消", 1200)
 
         # 开始分析（规则降级即时完成）
         cap("点击「开始分析」：每 20 条一批 → Pydantic 校验 → 单条重试 1 次 → 失败跳过；无 Key 自动规则降级", 400)

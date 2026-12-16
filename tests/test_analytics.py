@@ -243,7 +243,7 @@ def test_app_mode_banner_can_dismiss_and_returns_on_config_change():
 
 def test_app_navigation_all_pages_render():
     at = _app()
-    for page in ("数据与标签", "溯源质检", "AI 行动中心", "核心看板"):
+    for page in ("数据导入", "溯源质检", "AI 行动中心", "核心看板"):
         # 每次重新获取控件引用：AppTest 的旧节点引用在页面切换后可能指向已清理的控件状态
         [r for r in at.radio if r.label == "页面导航"][0].set_value(page).run()
         assert len(at.exception) == 0, f"{page} 渲染异常"
@@ -253,20 +253,61 @@ def test_app_import_cta_jumps_to_data_tab_with_upload_guide():
     at = _app()
     [b for b in at.button if b.label == "导入我的数据"][0].click().run()
     assert len(at.exception) == 0
-    assert [r for r in at.radio if r.label == "页面导航"][0].value == "数据与标签"
-    assert any("四步完成导入" in m.value for m in at.markdown)
-    assert any(b.label == "开始分析" for b in at.button)
+    assert [r for r in at.radio if r.label == "页面导航"][0].value == "数据导入"
+    md = " ".join(m.value for m in at.markdown)
+    assert "上传你的评论数据" in md
+    assert "当前看板：示例数据 · 66 条" in md
+    assert "字段映射" in md and "已自动匹配 5 / 5" in md
+    assert "清洗检查" in md and "66 条全部有效" in md
+    assert any(b.label.startswith("开始分析（") for b in at.button)
     assert any("模板" in d.label for d in at.get("download_button"))
 
 
 def test_app_run_analysis_from_data_tab_jumps_to_dashboard():
     at = _app()
-    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据与标签").run()
-    [b for b in at.button if b.label == "开始分析"][0].click().run()
+    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据导入").run()
+    [b for b in at.button if b.label.startswith("开始分析（")][0].click().run()
     assert len(at.exception) == 0
     assert [r for r in at.radio if r.label == "页面导航"][0].value == "核心看板"
     assert any("规则降级" in w.value for w in at.warning)
+    assert any("已重新分析示例数据" in w.value for w in at.success)
     assert '有效评论数</span><span class="rl-kpi-value">66<small>条</small>' in _kpi_html(at)
+
+
+def test_app_data_tab_pending_import_requires_confirm_and_can_cancel():
+    at = _app()
+    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据导入").run()
+    [b for b in at.button if b.key == "import_paste_toggle"][0].click().run()
+    assert len(at.exception) == 0
+    at.text_area[0].set_value("第一条评论很好\n第二条评论一般").run()
+    [b for b in at.button if b.key == "btn_import_paste"][0].click().run()
+    assert len(at.exception) == 0
+    # 粘贴后只进入「待分析」态：旧分析结果被清空、看板尚未切换，需再点「开始分析」才生效
+    assert at.session_state["source"] == "paste"
+    assert at.session_state["result_payload"] is None
+    md = " ".join(m.value for m in at.markdown)
+    assert "待分析 · 尚未替换看板" in md
+    assert "待分析数据" in md and "粘贴文本 · 2 条" in md
+    assert any(b.label == "取消" for b in at.button)
+    assert any(b.label == "开始分析（2 条）" for b in at.button)
+    # 取消：丢弃待分析数据并回到示例数据看板
+    [b for b in at.button if b.key == "import_cancel"][0].click().run()
+    assert len(at.exception) == 0
+    assert [r for r in at.radio if r.label == "页面导航"][0].value == "核心看板"
+    assert at.session_state["source"] == "demo"
+    assert at.session_state["result_payload"] is not None
+
+
+def test_app_data_tab_missing_required_column_disables_run():
+    at = _app()
+    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据导入").run()
+    [s for s in at.selectbox if s.label == "评论内容 *"][0].set_value("（不使用）").run()
+    assert len(at.exception) == 0
+    md = " ".join(m.value for m in at.markdown)
+    assert "缺少必填「评论内容」" in md
+    assert "请先补全必填字段「评论内容」" in md
+    run_btns = [b for b in at.button if b.key == "import_run_btn"]
+    assert run_btns and all(b.disabled for b in run_btns)
 
 
 def test_app_param_switches_take_effect_without_llm():

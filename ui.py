@@ -397,6 +397,93 @@ tr.rl-detail-row[hidden] { display: none; }
 .rl-drawer-action { font-size: 12px; line-height: 1.6; color: #475569; background: #EFF6FF; border-radius: 6px; padding: 7px 9px; margin-top: 6px; }
 .st-key-drawer_close button { font-size: 12px !important; min-height: 28px !important; padding: 2px 10px !important; border-radius: 999px !important; }
 
+/* ---------- 数据导入工作台（单屏：拖放卡 / 回执 / 识别摘要 / 吸底操作条） ---------- */
+.st-key-page_data { max-width: 960px; margin: 0 auto; width: 100%; gap: .55rem !important; padding-bottom: 56px !important; }
+.st-key-page_data [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+.rl-import-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin: 0; }
+.rl-import-head .rl-import-title { font-size: 22px; font-weight: 800; color: var(--rl-ink); line-height: 1.3; margin: 0; padding: 0; }
+.rl-import-head .rl-import-sub { font-size: 12.5px !important; color: var(--rl-muted) !important; margin: 5px 0 0 !important; line-height: 1.55 !important; }
+.rl-import-chip { display: inline-block; flex: none; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #F1F5F9; color: #475569; white-space: nowrap; margin-top: 3px; border: 1px solid #E8EBF0; }
+.rl-import-chip.is-pending { background: #FEF3C7; color: #B45309; border-color: #FDE68A; }
+.st-key-import_source_card { background: #FFFFFF; border: 1px solid var(--rl-line); border-radius: 10px; padding: 10px 14px !important; gap: .4rem !important; scroll-margin-top: 78px; }
+.st-key-import_source_slot [data-testid="stFileUploader"] > label { display: none !important; }
+.st-key-import_source_slot [data-testid="stElementContainer"]:has(.rl-import-flag) { display: none !important; }
+.st-key-import_source_slot:has(.rl-import-flag.is-uploaded) [data-testid="stFileUploader"] { display: none !important; }
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] {
+  display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important;
+  gap: 6px !important; min-height: 128px; padding: 14px 16px !important; cursor: pointer;
+  border: 1.5px dashed #BFD3F5 !important; border-radius: 12px !important; background: #F8FAFF !important;
+  transition: border-color .15s ease, background .15s ease;
+}
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"]:hover { border-color: var(--rl-primary) !important; background: #F1F6FF !important; }
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"]::before {
+  content: "拖拽 CSV / Excel 到这里，或点击选择文件"; order: 1;
+  font-size: 15px; font-weight: 700; color: #1E3A5F; line-height: 1.4; text-align: center;
+}
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"]::after {
+  content: "支持 .csv / .xlsx · 单文件 ≤ 10MB · 必填列「评论内容」，其余可留空"; order: 2;
+  font-size: 12px; color: #64748B; line-height: 1.5; text-align: center;
+}
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] > span:has(button) { order: 3; margin-top: 2px; }
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] [data-testid="stFileUploaderDropzoneInstructions"] { display: none !important; }
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] button {
+  background: var(--rl-primary) !important; color: #FFFFFF !important; border: none !important;
+  border-radius: 999px !important; min-height: 34px !important; height: 34px !important; padding: 4px 16px !important;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, .22) !important;
+}
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] button:hover { background: var(--rl-primary-ink) !important; }
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] { display: none !important; }
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] button::after { content: "选择文件"; font-size: 13px; font-weight: 600; color: #FFFFFF; margin-left: 3px; }
+.st-key-import_source_slot [data-testid="stFileUploaderDropzone"] button [data-testid="stIconMaterial"] { color: #FFFFFF !important; font-size: 17px !important; }
+.st-key-import_receipt { background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 10px; padding: 10px 14px !important; }
+.rl-receipt-main { font-size: 13px; color: #14532D; line-height: 1.5; word-break: break-all; }
+.rl-receipt-main b { font-weight: 800; }
+.rl-receipt-meta { color: #166534; font-size: 12px; }
+.rl-receipt-sub { font-size: 12px; color: #15803D; margin-top: 2px; line-height: 1.45; }
+.st-key-import_receipt button { min-height: 30px !important; padding: 3px 12px !important; border-radius: 999px !important; background: #FFFFFF !important; border: 1px solid #BBF7D0 !important; color: #166534 !important; width: auto !important; }
+.st-key-import_receipt button p { font-size: 12px !important; color: #166534 !important; font-weight: 600; }
+.st-key-import_secondary { margin-top: 0; }
+.st-key-import_secondary button { background: transparent !important; border: none !important; min-height: 26px !important; padding: 1px 8px !important; color: var(--rl-primary-ink) !important; }
+.st-key-import_secondary button:hover { background: #EFF6FF !important; }
+.st-key-import_secondary button p { font-size: 12.5px !important; color: var(--rl-primary-ink) !important; font-weight: 500; }
+.st-key-import_check_card { background: #FFFFFF; border: 1px solid var(--rl-line); border-radius: 10px; padding: 8px 14px !important; gap: 0 !important; scroll-margin-top: 78px; }
+.rl-check-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rl-check-title { font-size: 13px; font-weight: 700; color: #111827; line-height: 1.4; }
+.rl-imp-badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; line-height: 1.7; }
+.rl-imp-badge.ok { background: #DCFCE7; color: #15803D; }
+.rl-imp-badge.edit { background: #DBEAFE; color: #1D4ED8; }
+.rl-imp-badge.err { background: #FEE2E2; color: #B91C1C; }
+.rl-imp-badge.warn { background: #FEF3C7; color: #B45309; }
+.rl-imp-badge.plain { background: #F1F5F9; color: #64748B; }
+.rl-check-line { font-size: 12.5px; color: #475569; margin-top: 3px; line-height: 1.45; }
+.rl-check-line .rl-map-item { display: inline-block; margin-right: 12px; white-space: nowrap; }
+.rl-check-line .rl-map-item em { font-style: normal; color: #334155; font-weight: 600; }
+.rl-check-line .rl-map-item.is-missing { color: #94A3B8; }
+.rl-check-line .rl-map-item.is-missing em { color: #64748B; }
+.rl-check-sep { border-top: 1px dashed var(--rl-line); margin: 4px 0 3px; height: 0; }
+.rl-check-note { font-size: 12px; color: #B91C1C; margin-top: 4px; line-height: 1.5; }
+.st-key-import_check_card [data-testid="stExpander"] { border: none !important; background: transparent !important; box-shadow: none !important; margin: 0 !important; }
+.st-key-import_check_card [data-testid="stExpander"] details { border: none !important; background: transparent !important; }
+.st-key-import_check_card [data-testid="stExpander"] summary { padding: 2px 0 1px !important; min-height: 24px !important; height: 24px !important; background: transparent !important; }
+.st-key-import_check_card [data-testid="stExpander"] summary:hover { color: var(--rl-primary-ink) !important; }
+.st-key-import_check_card [data-testid="stExpander"] summary p { font-size: 12.5px !important; font-weight: 500 !important; color: var(--rl-primary-ink) !important; }
+.st-key-import_check_card [data-testid="stExpander"] summary span[data-testid="stIconMaterial"] { font-size: 18px !important; color: #64748B !important; }
+.st-key-import_dock {
+  position: fixed; left: 18px; right: 18px; bottom: 10px; z-index: 70;
+  background: #FFFFFF; border: 1px solid #D7E5FF; border-left: 3px solid var(--rl-primary); border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .14); padding: 9px 14px !important; gap: .3rem;
+}
+.rl-dock-label { font-size: 11px; color: #94A3B8; line-height: 1.3; }
+.rl-dock-val { font-size: 13.5px; font-weight: 700; color: #111827; line-height: 1.45; }
+.rl-dock-hint { font-size: 11.5px; color: #B45309; margin-top: 2px; line-height: 1.4; }
+.st-key-import_dock [data-testid="stHorizontalBlock"] { align-items: center; }
+.st-key-import_dock_actions { justify-content: flex-end; width: 100%; }
+.st-key-import_dock button { min-height: 38px !important; border-radius: 8px !important; padding: 5px 14px !important; }
+.st-key-import_dock button p { font-size: 13px !important; font-weight: 600; }
+.st-key-import_dock [data-testid="stBaseButton-primary"] { padding: 5px 18px !important; }
+.st-key-import_dock [data-testid="stBaseButton-primary"] p { font-weight: 700 !important; }
+.st-key-import_dock [data-testid="stMarkdownContainer"] p { margin-bottom: 0; }
+
 /* ---------- 响应式：1280 以下图表纵向堆叠 ---------- */
 @media (max-width: 1366px) {
   /* 五列指标在窄屏（1280/1366）下避免数值被省略号截断 */
@@ -415,6 +502,8 @@ tr.rl-detail-row[hidden] { display: none; }
   .rl-cmp-metrics { grid-template-columns: 1fr; }
   .rl-cmp-topics { flex-direction: column; gap: 2px; }
   .st-key-drawer_panel { top: auto; right: 0; left: 0; bottom: 0; width: 100%; max-height: 58vh; border-radius: 12px 12px 0 0; }
+  .rl-import-head { flex-direction: column; gap: 6px; }
+  .rl-import-chip { margin-top: 0; }
 }
 .stMain button:focus-visible, .stSidebar button:focus-visible { outline: 2px solid var(--rl-primary); outline-offset: 2px; }
 </style>
@@ -555,6 +644,50 @@ PARENT_SCRIPT = r"""
       }, 200);
     }
   } catch (e) {}
+
+  // 6) 切换功能区后回到顶部 + 导入页吸底操作条对齐主区（Streamlit 重跑会沿用旧滚动位置，落点会到看板中段）
+  w.__rlPlaceDock = function(){
+    var el = d.querySelector('.st-key-import_dock');
+    if (!el) return;
+    var page = d.querySelector('.st-key-page_data');
+    if (page) {
+      var r = page.getBoundingClientRect();
+      if (r.width > 100) {
+        el.style.left = Math.max(0, Math.round(r.left)) + 'px';
+        el.style.width = Math.round(r.width) + 'px';
+        el.style.right = 'auto';
+      }
+    }
+  };
+  w.__rlAfterRender = function(cmd){
+    if (cmd !== 'scrollTop') return;
+    var go = function(){
+      var m = d.querySelector('[data-testid="stMain"]');
+      if (m) m.scrollTop = 0;
+      try { w.scrollTo(0, 0); } catch (e) {}
+    };
+    setTimeout(go, 40); setTimeout(go, 200); setTimeout(go, 480);
+  };
+  try {
+    var curPage = function(){
+      var keys = ['page_dash', 'page_data', 'page_quality', 'page_actions'];
+      for (var i = 0; i < keys.length; i++) {
+        if (d.querySelector('.st-key-' + keys[i])) return keys[i];
+      }
+      return null;
+    };
+    var lastPage = curPage();
+    var obs = new w.MutationObserver(function(){
+      var p = curPage();
+      if (p && lastPage && p !== lastPage) w.__rlAfterRender('scrollTop');
+      if (p) lastPage = p;
+      w.__rlPlaceDock();
+    });
+    obs.observe(d.body, { childList: true, subtree: true });
+    w.addEventListener('resize', function(){ w.__rlPlaceDock(); });
+    w.setInterval(function(){ w.__rlPlaceDock(); }, 600);
+    w.__rlPlaceDock();
+  } catch (e) {}
 })();
 """
 
@@ -563,16 +696,25 @@ def inject_styles() -> None:
     st.markdown(GLOBAL_CSS, unsafe_allow_html=True)
 
 
-def bind_parent_behaviors() -> None:
-    """注入父页面交互脚本（复制、滚动高亮、摘要表排序 / 展开 / 调列宽、窄屏收侧栏）。
+def bind_parent_behaviors(*, scroll_top: bool = False) -> None:
+    """注入父页面交互脚本（复制、滚动高亮、摘要表排序 / 展开 / 调列宽、窄屏收侧栏、切页回顶）。
 
     用零高度的同源 iframe 执行父页面事件委托；脚本自身做幂等保护，Streamlit 重跑不会重复绑定。
+    `scroll_top=True` 时本轮额外执行一次「回到顶部」命令（分析完成后跳回看板用）。
     """
-    html_doc = f"<!DOCTYPE html><html><head><meta charset='utf-8'></head><body><script>{PARENT_SCRIPT}</script></body></html>"
+    prelude = (
+        "<script>try{window.parent.__rlAfterRender&&window.parent.__rlAfterRender('scrollTop')}catch(e){}</script>"
+        if scroll_top
+        else ""
+    )
+    html_doc = (
+        "<!DOCTYPE html><html><head><meta charset='utf-8'></head><body>"
+        f"<script>{PARENT_SCRIPT}</script>{prelude}</body></html>"
+    )
     if hasattr(st, "iframe"):
         st.iframe(html_doc, width="stretch", height=1, alt="rl-ux-bridge")
     else:  # 兼容较旧 Streamlit
-        components.html(f"<script>{PARENT_SCRIPT}</script>", height=0, scrolling=False)
+        components.html(f"<script>{PARENT_SCRIPT}</script>{prelude}", height=0, scrolling=False)
 
 
 # ---------------------------------------------------------------------------
@@ -872,6 +1014,102 @@ def topic_drawer_html(detail: dict, keywords: list[str] | None = None) -> str:
         + (f'<div class="rl-drawer-section">负面典型原声</div>{neg_quotes}' if neg_quotes else "")
         + (f'<div class="rl-drawer-section">正向典型原声</div>{pos_quotes}' if pos_quotes else "")
         + f'<div class="rl-drawer-section">建议动作</div><div class="rl-drawer-action">{esc(detail.get("action", ""))}</div>'
+    )
+
+
+def import_header_html(*, current_label: str, pending: bool) -> str:
+    """数据导入工作台页头：左标题 + 一句任务说明，右当前看板状态胶囊。"""
+    chip_cls = "rl-import-chip is-pending" if pending else "rl-import-chip"
+    return (
+        '<div class="rl-import-head"><div>'
+        '<div class="rl-import-title" role="heading" aria-level="2">数据导入</div>'
+        '<p class="rl-import-sub">上传你的评论数据，字段与清洗结果会自动识别；核对无误后点击「开始分析」即可替换当前看板。</p>'
+        f"</div><span class=\"{chip_cls}\">{esc(current_label)}</span></div>"
+    )
+
+
+def import_receipt_html(title: str, bits: list[str], sub: str) -> str:
+    """上传 / 粘贴完成后的绿色回执（文件名 · 大小 · 行数 · 列数）。"""
+    meta = " · ".join(esc(str(b)) for b in bits if str(b))
+    meta_html = f' <span class="rl-receipt-meta">· {meta}</span>' if meta else ""
+    return (
+        '<div class="rl-receipt">'
+        f'<div class="rl-receipt-main"><b>{esc(title)}</b>{meta_html}</div>'
+        f'<div class="rl-receipt-sub">{esc(sub)}</div>'
+        "</div>"
+    )
+
+
+def import_mapping_summary_html(items: list[dict], *, badge: str, tone: str) -> str:
+    """字段映射两行摘要：标题 + 状态徽章 + 只读映射 chips（正常路径无需展开）。"""
+    tone_cls = tone if tone in ("ok", "edit", "err", "warn", "plain") else "plain"
+    chips: list[str] = []
+    for item in items:
+        label = str(item.get("label", "")) + (" *" if item.get("required") else "")
+        col = item.get("column")
+        if col:
+            chips.append(f'<span class="rl-map-item"><em>{esc(label)}</em> ← {esc(str(col))}</span>')
+        else:
+            hint = "未匹配（必填）" if item.get("required") else "未匹配（可留空）"
+            chips.append(f'<span class="rl-map-item is-missing"><em>{esc(label)}</em> ← {esc(hint)}</span>')
+    return (
+        '<div class="rl-check-row">'
+        '<div class="rl-check-head">'
+        '<span class="rl-check-title">字段映射</span>'
+        f'<span class="rl-imp-badge {tone_cls}">{esc(badge)}</span>'
+        "</div>"
+        f'<div class="rl-check-line">{"".join(chips)}</div>'
+        "</div>"
+    )
+
+
+def import_clean_summary_html(report: dict) -> tuple[str, bool]:
+    """清洗结果一行摘要；返回 (html, 是否建议默认展开明细)。"""
+    kept = int(report.get("kept", 0) or 0)
+    raw = int(report.get("raw_rows", 0) or 0)
+    dropped = int(report.get("dropped_total", 0) or 0)
+    dup = int(report.get("dropped_duplicate", 0) or 0)
+    bad_ratings = int(report.get("bad_ratings", 0) or 0)
+    has_date = bool(report.get("has_date"))
+    keep_rate = float(report.get("keep_rate", 0.0) or 0.0)
+    if dropped > 0 or dup > 0:
+        tone, badge = "warn", "有过滤 / 去重"
+        line = (
+            f"有效 {kept} / 原始 {raw} 条 · 过滤 {dropped} 条 · 去重删除 {dup} 条 · 保留率 {keep_rate:.1f}%"
+        )
+        expand = True
+    elif bad_ratings > 0:
+        tone, badge = "warn", "部分字段已置空"
+        line = f"{kept} 条全部有效 · 过滤 0 · 去重 0；评分越界 {bad_ratings} 条已置空"
+        expand = True
+    elif not has_date:
+        tone, badge = "plain", "未识别到时间列"
+        line = f"{kept} 条全部有效 · 过滤 0 · 去重 0；缺少评论时间，趋势与周期对比将跳过"
+        expand = False
+    else:
+        tone, badge = "ok", "通过"
+        line = f"{kept} 条全部有效 · 过滤 {dropped} · 去重 {dup} · 保留率 {keep_rate:.1f}%"
+        expand = False
+    html = (
+        '<div class="rl-check-row">'
+        '<div class="rl-check-head">'
+        '<span class="rl-check-title">清洗检查</span>'
+        f'<span class="rl-imp-badge {tone}">{esc(badge)}</span>'
+        "</div>"
+        f'<div class="rl-check-line">{esc(line)}</div>'
+        "</div>"
+    )
+    return html, expand
+
+
+def import_dock_summary_html(*, label: str, value: str, hint: str = "") -> str:
+    """吸底操作条左侧数据说明。"""
+    hint_html = f'<div class="rl-dock-hint">{esc(hint)}</div>' if hint else ""
+    return (
+        '<div class="rl-dock-left">'
+        f'<div class="rl-dock-label">{esc(label)}</div>'
+        f'<div class="rl-dock-val">{esc(value)}</div>'
+        f"{hint_html}</div>"
     )
 
 

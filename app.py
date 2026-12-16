@@ -2,7 +2,7 @@
 
 主区 4 个功能区（横向单选导航，便于分析完成后自动切回看板）：
   1. 核心看板（默认）：KPI + 环比/异常预警 + 四图 + 高频观点摘要 + 主题下钻原文
-  2. 数据与标签：上传/示例、字段映射、清洗报告、开始分析（进度/失败跳过）、标签体系
+  2. 数据导入：单屏工作台（拖放上传 / 粘贴 / 示例数据、回执、自动字段映射与清洗摘要、吸底开始分析）
   3. 溯源质检：筛选原评、人工一致率与混淆矩阵、现场抽标 20 条、CSV 导出
   4. AI 行动中心：口碑周报、优先级任务清单、痛点话术/需求/安抚文案、完整 Markdown 报告
 
@@ -31,7 +31,7 @@ from plotly.subplots import make_subplots
 # 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
 # 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
 # ---------------------------------------------------------------------------
-_BUILD_TAG = "1.3.0"
+_BUILD_TAG = "1.3.1"
 _LOCAL_MODULES = (
     "analytics",
     "calibration",
@@ -136,7 +136,7 @@ st.set_page_config(
 )
 
 ui.inject_styles()
-ui.bind_parent_behaviors()
+ui.bind_parent_behaviors(scroll_top=bool(st.session_state.pop("_scroll_top_pending", False)))
 
 SCENARIO_CFG = load_scenario_config()
 SCENARIOS: dict = SCENARIO_CFG["scenarios"]
@@ -147,7 +147,7 @@ TAXONOMY = load_taxonomy()
 
 SENTIMENT_THREE = "三分类（正向 / 中性 / 负向）"
 SENTIMENT_TWO = "二分类（好评 / 差评）"
-NAV_DASH, NAV_DATA, NAV_QUALITY, NAV_ACTIONS = "核心看板", "数据与标签", "溯源质检", "AI 行动中心"
+NAV_DASH, NAV_DATA, NAV_QUALITY, NAV_ACTIONS = "核心看板", "数据导入", "溯源质检", "AI 行动中心"
 NAV_OPTIONS = [NAV_DASH, NAV_DATA, NAV_QUALITY, NAV_ACTIONS]
 
 COLOR_POS = "#2E7D32"
@@ -168,6 +168,7 @@ OUTPUT_KEYS = [
     "_scoped_analysis",
     "_calibrated_payload",
     "_dash_export_cache",
+    "_analysis_notice",
 ]
 
 DRILL_PAGE_SIZE = 6
@@ -199,6 +200,10 @@ def _load_demo(scenario_key: str) -> None:
     st.session_state.source = "demo"
     st.session_state.raw_df = load_demo_reviews(scenario_key)
     st.session_state.upload_sig = None
+    st.session_state.pop("upload_meta", None)
+    st.session_state["paste_open"] = False
+    st.session_state.pop("_upload_error", None)
+    st.session_state.pop("_paste_error", None)
     st.session_state.uploader_version = int(st.session_state.get("uploader_version", 0)) + 1
     _clear_mapping_keys()
     for field in CANONICAL_FIELDS:
@@ -530,7 +535,7 @@ def _mode_banner(analysis: dict) -> None:
     if st.session_state.get("result_source") == "demo_precomputed":
         text = (
             "当前展示示例数据的预计算结果，由规则降级引擎生成（未配置 LLM_API_KEY），非大模型结果。"
-            "配置 Key 后在「数据与标签」点击「开始分析」即可切换为大模型抽取。"
+            "配置 Key 后在「数据导入」点击「开始分析」即可切换为大模型抽取。"
         )
     else:
         text = "当前为规则降级模式（未配置 LLM_API_KEY），非大模型抽取结果；规则模式置信度上限 0.5。"
@@ -940,8 +945,9 @@ def _topic_snippets(
 # 导航
 # ---------------------------------------------------------------------------
 def _go(page: str) -> None:
-    """请求跳转到指定功能区（不能直接写已实例化的 nav 控件状态）。"""
+    """请求跳转到指定功能区，并让下一次渲染回到页面顶部（避免沿用旧滚动位置落在中段）。"""
     st.session_state["_go_nav"] = page
+    st.session_state["_scroll_top_pending"] = True
 
 
 def render_nav() -> str:
@@ -967,7 +973,7 @@ def render_nav() -> str:
                 width="stretch",
                 key="nav_import_cta",
                 icon=":material/upload_file:",
-                help="上传评论 CSV / Excel 或粘贴文本：跳转到「数据与标签」→「数据导入」，导入后点「开始分析」",
+                help="上传评论 CSV / Excel 或粘贴文本：进入「数据导入」工作台，上传后点「开始分析」即可切换看板",
             ):
                 _go(NAV_DATA)
                 st.rerun()
@@ -980,11 +986,14 @@ def render_nav() -> str:
 def render_dashboard() -> None:
     analysis = _get_analysis()
     if analysis is None:
-        st.info("当前还没有分析结果。请到「数据与标签」上传评论 CSV 或加载示例数据，然后点击「开始分析」。")
-        if st.button("去「数据与标签」", type="primary"):
+        st.info("当前还没有分析结果。请到「数据导入」上传评论 CSV / Excel 或加载示例数据，然后点击「开始分析」。")
+        if st.button("去「数据导入」", type="primary"):
             _go(NAV_DATA)
             st.rerun()
         return
+
+    if st.session_state.get("_analysis_notice"):
+        st.success(st.session_state.pop("_analysis_notice"))
 
     payload = _effective_payload() or {}
     mode = norm_sentiment_mode(st.session_state.sentiment_mode)
@@ -1081,6 +1090,37 @@ def render_dashboard() -> None:
             "xlsx": excel_bytes(filtered_df, notes),
         }
         st.session_state["_dash_export_cache"] = exp_cache
+
+    # ---- L1 智能舆情洞察摘要（阅读顺序第一位：结论 → 筛选 → 指标 → 图表 → 明细） ----
+    # 先按当前会话筛选状态计算洞察范围，保证摘要卡片渲染在全局筛选条之前
+    scope_payload = _filter_payload(
+        payload,
+        senti_label if senti_active else None,
+        None,
+        date_range=date_str,
+        keyword=kw or None,
+    )
+    pri_pains = prioritize_pains(scoped, scope_payload, analysis["meta"].get("scenario"), limit=8)
+    scope_bits: list[str] = []
+    if senti_active:
+        scope_bits.append(senti_label)
+    if date_active and start_d and end_d:
+        scope_bits.append(f"{start_d:%m-%d}~{end_d:%m-%d}")
+    if keyword_active:
+        scope_bits.append(f"关键词「{kw}」")
+    scope_note = "范围：" + (" · ".join(scope_bits) if scope_bits else "全部评论")
+    brief_scope = "全部评论" if not scope_bits else "当前筛选：" + " · ".join(scope_bits)
+    cmp_for_brief = _current_compare(scope_payload, mode)
+    brief = _get_insight_brief(
+        scoped,
+        scope_payload,
+        comparison=cmp_for_brief,
+        scope_label=brief_scope,
+        cache_sig=f"{senti_label}:{date_str}:{kw}:{mode}:{top_n}",
+    )
+    if n_hit > 0:
+        with st.container(key="sec_insight"):
+            st.markdown(ui.insight_brief_html(brief), unsafe_allow_html=True)
 
     # ---- 全局筛选条（情感 / 主题 / 关键词 / 时间）+ 命中状态 + 导出 ----
     with st.container(key="dash_filter_card", border=True):
@@ -1194,37 +1234,6 @@ def render_dashboard() -> None:
             )
             st.button("清除全部筛选", key="empty_clear_all", on_click=_clear_dash_filters)
         return
-
-    # ---- 洞察范围：情感 / 时间 / 关键词（主题是下钻维度，不计入总览口径） ----
-    scope_payload = _filter_payload(
-        payload,
-        senti_label if senti_active else None,
-        None,
-        date_range=date_str,
-        keyword=kw or None,
-    )
-    pri_pains = prioritize_pains(scoped, scope_payload, analysis["meta"].get("scenario"), limit=8)
-    scope_bits: list[str] = []
-    if senti_active:
-        scope_bits.append(senti_label)
-    if date_active and start_d and end_d:
-        scope_bits.append(f"{start_d:%m-%d}~{end_d:%m-%d}")
-    if keyword_active:
-        scope_bits.append(f"关键词「{kw}」")
-    scope_note = "范围：" + (" · ".join(scope_bits) if scope_bits else "全部评论")
-    brief_scope = "全部评论" if not scope_bits else "当前筛选：" + " · ".join(scope_bits)
-    cmp_for_brief = _current_compare(scope_payload, mode)
-    brief = _get_insight_brief(
-        scoped,
-        scope_payload,
-        comparison=cmp_for_brief,
-        scope_label=brief_scope,
-        cache_sig=f"{senti_label}:{date_str}:{kw}:{mode}:{top_n}",
-    )
-
-    # ---- L1 智能舆情洞察摘要（最高视觉权重：结论 + 风险告警） ----
-    with st.container(key="sec_insight"):
-        st.markdown(ui.insight_brief_html(brief), unsafe_allow_html=True)
 
     # ---- L2 KPI 交互卡片（全量口径；点击滚动并高亮对应模块） ----
     delta_html = ""
@@ -1622,7 +1631,7 @@ def render_dashboard() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 功能区 2：数据与标签
+# 功能区 2：数据导入（单屏工作台）
 # ---------------------------------------------------------------------------
 def _run_analysis_clicked() -> None:
     """点击「开始分析」：跑真实管线（LLM 或规则降级），显示进度，完成后切回看板。"""
@@ -1669,6 +1678,16 @@ def _run_analysis_clicked() -> None:
     _reset_dash_filters()
     _reset_outputs()
     mode_note = "大模型" if meta["mode"] == "llm" else "规则降级"
+    source_cn = {"demo": "示例数据", "upload": "上传文件", "paste": "粘贴文本"}.get(
+        str(st.session_state.get("source", "demo")), "上传数据"
+    )
+    if str(st.session_state.get("source", "demo")) == "demo":
+        notice = f"已重新分析示例数据（有效 {meta['n_valid']} 条，耗时 {meta['duration_s']} 秒，{mode_note}模式）"
+    else:
+        notice = (
+            f"已切换为你的数据：{source_cn}（有效 {meta['n_valid']} 条，耗时 {meta['duration_s']} 秒，{mode_note}模式）"
+        )
+    st.session_state["_analysis_notice"] = notice
     progress.progress(1.0, text=f"分析完成：有效 {meta['n_valid']} 条，失败跳过 {meta['n_skipped']} 条，耗时 {meta['duration_s']} 秒")
     st.toast(f"分析完成：有效 {meta['n_valid']} 条，失败跳过 {meta['n_skipped']} 条（{mode_note}模式）")
     _go(NAV_DASH)
@@ -1687,185 +1706,307 @@ def _template_csv_bytes() -> bytes:
     return df.to_csv(index=False).encode("utf-8-sig")
 
 
+def _fmt_file_size(n: int) -> str:
+    if n >= 1024 * 1024:
+        return f"{n / (1024 * 1024):.1f}MB"
+    if n >= 1024:
+        return f"{n / 1024:.1f}KB"
+    return f"{max(int(n), 0)}B"
+
+
+def _on_paste_toggle() -> None:
+    """展开 / 收起粘贴文本面板（空态下的次级入口）。"""
+    st.session_state["paste_open"] = not bool(st.session_state.get("paste_open"))
+    st.session_state.pop("_paste_error", None)
+
+
+def _on_import_paste() -> None:
+    """导入粘贴的评论文本：写入待分析数据，页面切到回执态。"""
+    pasted = str(st.session_state.get("paste_text") or "")
+    try:
+        df = text_to_dataframe(pasted)
+    except CleaningError as err:
+        st.session_state["_paste_error"] = str(err)
+        return
+    st.session_state.pop("_paste_error", None)
+    st.session_state.raw_df = df
+    st.session_state.source = "paste"
+    st.session_state.upload_sig = f"paste:{len(df)}:{hashlib.md5(pasted.encode('utf-8')).hexdigest()[:8]}"
+    st.session_state.result_payload = None
+    st.session_state.result_source = None
+    st.session_state["paste_open"] = False
+    _clear_mapping_keys()
+    _reset_outputs()
+
+
+def _on_replace_upload() -> None:
+    """更换文件：丢弃当前待分析上传数据，回到示例数据并重新展示上传框。"""
+    _load_demo(st.session_state.scenario_key)
+
+
+def _on_replace_paste() -> None:
+    """重新粘贴：丢弃当前待分析粘贴数据，回到示例数据并直接展开粘贴面板。"""
+    _load_demo(st.session_state.scenario_key)
+    st.session_state["paste_open"] = True
+
+
+def _on_use_sample() -> None:
+    """用示例数据体验：重新载入示例并直接查看看板。"""
+    _load_demo(st.session_state.scenario_key)
+    _go(NAV_DASH)
+
+
+def _on_cancel_import() -> None:
+    """取消待分析数据：丢弃上传 / 粘贴内容，回到示例数据看板。"""
+    _load_demo(st.session_state.scenario_key)
+    _go(NAV_DASH)
+
+
 def render_data_tab() -> None:
     scenario_key = st.session_state.scenario_key
     llm = get_llm_config()
-    import_notice = st.session_state.pop("_import_notice", None)
-    if import_notice:
-        st.success(import_notice)
+    source = str(st.session_state.get("source", "demo"))
+    raw = st.session_state.get("raw_df")
+    columns = [str(c) for c in raw.columns] if raw is not None else []
+    rows_raw = len(raw) if raw is not None else 0
 
-    st.subheader("数据导入")
-    st.markdown(
-        "**四步完成导入**：① 上传评论文件（CSV / Excel）、粘贴文本或加载示例数据 → ② 核对字段映射 → ③ 查看清洗报告 → ④ 点击「开始分析」"
-    )
-    st.caption(
-        "仅必填「评论内容」一列，其余列可留空；支持 CSV（UTF-8 / GB18030）与 Excel（.xlsx 首个工作表），也可直接粘贴每行一条评论。内置示例为合成数据，仅用于演示。"
-    )
+    # 页头：标题 + 一句任务说明 + 当前看板状态胶囊
+    current_src_cn = {"demo": "示例数据", "upload": "上传文件", "paste": "粘贴文本"}.get(source, "上传数据")
+    if st.session_state.get("result_payload") is not None:
+        chip, pending_chip = f"当前看板：{current_src_cn} · {rows_raw} 条", False
+    else:
+        chip, pending_chip = "待分析 · 尚未替换看板", True
+    st.markdown(ui.import_header_html(current_label=chip, pending=pending_chip), unsafe_allow_html=True)
 
-    uploaded = st.file_uploader(
-        "上传评论文件（把 CSV / Excel 拖进下方框内，或点框内 Browse files 选择文件）",
-        type=["csv", "xlsx"],
-        key=f"uploader_v{st.session_state.get('uploader_version', 0)}",
-    )
+    upload_error = st.session_state.pop("_upload_error", "")
+    upload_pending = source == "upload" and st.session_state.get("upload_sig") is not None
+    paste_pending = source == "paste"
 
-    tip_col, tpl_col, btn_col, demo_col = st.columns([1.9, 1.05, 1.2, 1.4], vertical_alignment="bottom")
-    with tip_col:
-        st.caption("没有现成 CSV？下载模板，或直接用示例：")
-    with tpl_col:
-        st.download_button(
-            "下载 CSV 模板",
-            data=_template_csv_bytes(),
-            file_name="reviewlens_template.csv",
-            mime="text/csv",
-            width="stretch",
-            help="含 5 个标准列（评论ID / 评论内容 / 评论时间 / 评分 / 点赞数）与 3 行示例；填好后在上方上传",
-        )
-    with btn_col:
-        st.button("重新加载示例数据", width="stretch", on_click=_on_reload_demo)
-    with demo_col:
-        if st.button("加载示例数据并查看看板", width="stretch"):
-            _load_demo(scenario_key)
-            _go(NAV_DASH)
-            st.rerun()
+    with st.container(key="import_source_card"):
+        if upload_error:
+            st.error(f"无法解析该文件：{upload_error}")
+        # 上传组件始终保持挂载（上传成功后仅用 CSS 隐藏，保证组件状态不丢）
+        with st.container(key="import_source_slot"):
+            st.markdown(
+                f'<span class="rl-import-flag {"is-uploaded" if (upload_pending or paste_pending) else "is-empty"}"></span>',
+                unsafe_allow_html=True,
+            )
+            uploaded = st.file_uploader(
+                "上传评论文件：拖拽 CSV / Excel 到这里，或点击选择文件（支持 .csv / .xlsx，单文件不超过 10MB，必填列为评论内容）",
+                type=["csv", "xlsx"],
+                key=f"uploader_v{int(st.session_state.get('uploader_version', 0))}",
+                label_visibility="collapsed",
+            )
+        if uploaded is not None:
+            sig = f"{uploaded.name}:{uploaded.size}"
+            if st.session_state.get("upload_sig") != sig:
+                try:
+                    suffix = str(uploaded.name).lower().rsplit(".", 1)[-1]
+                    df = read_excel_bytes(uploaded.getvalue()) if suffix == "xlsx" else read_csv_bytes(uploaded.getvalue())
+                except CleaningError as err:
+                    # 解析失败：清空上传组件并就地报错，保留改造前的数据状态
+                    st.session_state["_upload_error"] = str(err)
+                    st.session_state.uploader_version = int(st.session_state.get("uploader_version", 0)) + 1
+                    st.rerun()
+                else:
+                    st.session_state.raw_df = df
+                    st.session_state.source = "upload"
+                    st.session_state.upload_sig = sig
+                    st.session_state.upload_meta = {"name": str(uploaded.name), "size": int(uploaded.size)}
+                    st.session_state.result_payload = None
+                    st.session_state.result_source = None
+                    st.session_state["paste_open"] = False
+                    _clear_mapping_keys()
+                    _reset_outputs()
+                    st.rerun()
 
-    with st.expander("没有文件？直接粘贴评论文本（每行一条，自动编号，适合快速试跑）", expanded=False):
-        pasted = st.text_area(
-            "粘贴评论",
-            key="paste_text",
-            height=120,
-            placeholder="每行一条评论，例如：\n节奏很紧凑，演员也在线，推荐。\n剧情逻辑有点乱，结尾收得太仓促。",
-            label_visibility="collapsed",
-        )
-        if st.button("导入粘贴文本并继续", key="btn_import_paste"):
-            try:
-                df = text_to_dataframe(pasted)
-            except CleaningError as err:
-                st.error(str(err))
+        # 上传处理可能触发 rerun，这里按最新 session_state 重新取一次
+        source = str(st.session_state.get("source", "demo"))
+        raw = st.session_state.get("raw_df")
+        columns = [str(c) for c in raw.columns] if raw is not None else []
+        rows_raw = len(raw) if raw is not None else 0
+        upload_pending = source == "upload" and st.session_state.get("upload_sig") is not None
+        paste_pending = source == "paste"
+
+        if upload_pending or paste_pending:
+            # 上传 / 粘贴成功：拖放卡原地收成一封回执
+            if upload_pending:
+                meta = st.session_state.get("upload_meta") or {}
+                title, action_label, action_cb, action_key = (
+                    str(meta.get("name") or "已上传文件"),
+                    "更换文件",
+                    _on_replace_upload,
+                    "import_replace_upload",
+                )
+                bits = [_fmt_file_size(int(meta.get("size") or 0)), f"{rows_raw} 行", f"{len(columns)} 列"]
+                sub = "已读取，字段与清洗结果已自动识别"
             else:
-                st.session_state.raw_df = df
-                st.session_state.source = "paste"
-                st.session_state.upload_sig = (
-                    f"paste:{len(df)}:{hashlib.md5(str(pasted).encode('utf-8')).hexdigest()[:8]}"
+                title, action_label, action_cb, action_key = (
+                    "粘贴文本",
+                    "重新粘贴",
+                    _on_replace_paste,
+                    "import_replace_paste",
                 )
-                st.session_state.result_payload = None
-                st.session_state.result_source = None
-                st.session_state.uploader_version = int(st.session_state.get("uploader_version", 0)) + 1
-                st.session_state["_import_notice"] = (
-                    f"已导入 {len(df)} 条粘贴评论。请在下方核对字段映射与清洗报告，然后点击「开始分析」。"
+                bits = [f"{rows_raw} 行", f"{len(columns)} 列"]
+                sub = "已按每行一条导入并自动编号，字段与清洗结果已自动识别"
+            with st.container(key="import_receipt"):
+                rc1, rc2 = st.columns([4.6, 1.1], vertical_alignment="center")
+                with rc1:
+                    st.markdown(ui.import_receipt_html(title, bits, sub), unsafe_allow_html=True)
+                with rc2:
+                    st.button(action_label, key=action_key, on_click=action_cb, width="stretch")
+        else:
+            # 空态：拖放卡下方三个次级入口（同一主流程外的备选路径）
+            with st.container(horizontal=True, gap="small", vertical_alignment="center", key="import_secondary"):
+                st.button(
+                    "粘贴文本",
+                    key="import_paste_toggle",
+                    type="tertiary",
+                    icon=":material/content_paste:",
+                    on_click=_on_paste_toggle,
+                    help="没有文件？每行粘贴一条评论，自动编号",
                 )
-                _clear_mapping_keys()
-                _reset_outputs()
-                st.rerun()
-
-    # 新上传文件：解析并替换当前数据，等待用户确认字段映射
-    if uploaded is not None:
-        sig = f"{uploaded.name}:{uploaded.size}"
-        if st.session_state.get("upload_sig") != sig:
-            try:
-                suffix = str(uploaded.name).lower().rsplit(".", 1)[-1]
-                df = read_excel_bytes(uploaded.getvalue()) if suffix == "xlsx" else read_csv_bytes(uploaded.getvalue())
-                st.session_state.raw_df = df
-                st.session_state.source = "upload"
-                st.session_state.upload_sig = sig
-                st.session_state.result_payload = None
-                st.session_state.result_source = None
-                st.session_state["_import_notice"] = (
-                    f"已读取文件 {uploaded.name}（{len(df)} 行）。请在下方核对字段映射与清洗报告，然后点击「开始分析」。"
+                st.download_button(
+                    "下载 CSV 模板",
+                    data=_template_csv_bytes(),
+                    file_name="reviewlens_template.csv",
+                    mime="text/csv",
+                    type="tertiary",
+                    icon=":material/download:",
+                    help="含 5 个标准列（评论ID / 评论内容 / 评论时间 / 评分 / 点赞数）与 3 行示例；填好后在上方上传",
                 )
-                _clear_mapping_keys()
-                _reset_outputs()
-                st.rerun()
-            except CleaningError as err:
-                st.error(str(err))
+                st.button(
+                    "用示例数据体验",
+                    key="import_use_sample",
+                    type="tertiary",
+                    icon=":material/play_circle:",
+                    on_click=_on_use_sample,
+                    help="重新加载内置示例数据并直接查看看板",
+                )
+            if st.session_state.get("paste_open"):
+                st.text_area(
+                    "粘贴评论",
+                    key="paste_text",
+                    height=110,
+                    placeholder="每行一条评论，例如：\n节奏紧凑，演员在线，推荐。\n剧情逻辑有点乱，结尾收得太仓促。",
+                    label_visibility="collapsed",
+                )
+                paste_err = st.session_state.pop("_paste_error", "")
+                if paste_err:
+                    st.error(paste_err)
+                with st.container(horizontal=True, horizontal_alignment="left", gap="small", key="import_paste_actions"):
+                    st.button(
+                        "导入粘贴文本并继续",
+                        key="btn_import_paste",
+                        type="primary",
+                        icon=":material/check:",
+                        on_click=_on_import_paste,
+                    )
 
-    raw = st.session_state.raw_df
-    columns = list(raw.columns)
-    options = [NO_COLUMN] + [str(c) for c in columns]
+    if raw is None:
+        st.warning("尚未加载到可用的评论数据，请重新上传文件或使用示例数据。")
+        return
 
-    source_cn = {"demo": "示例数据", "upload": "上传文件", "paste": "粘贴文本"}.get(
-        str(st.session_state.get("source", "demo")), "上传数据"
-    )
-    st.markdown(f"**字段映射**（带 * 为必填；当前数据：{source_cn}，共 {len(raw)} 行）")
-    guesses = guess_mapping([str(c) for c in columns])
-    mapping: dict[str, str | None] = {}
-    map_cols = st.columns(len(CANONICAL_FIELDS))
-    for i, field in enumerate(CANONICAL_FIELDS):
+    # ---- 字段映射：自动识别并折叠为摘要；仅缺必填 / 手动调整时才展开 ----
+    options = [NO_COLUMN] + columns
+    guesses = guess_mapping(columns)
+    norm_guess: dict[str, str | None] = {}
+    for field in CANONICAL_FIELDS:
         fk = field["key"]
+        guessed = guesses.get(fk, NO_COLUMN)
+        guessed = guessed if guessed in options else NO_COLUMN
+        norm_guess[fk] = None if guessed == NO_COLUMN else str(guessed)
         key = f"map_{scenario_key}_{fk}"
         if key not in st.session_state or st.session_state[key] not in options:
-            guessed = guesses.get(fk, NO_COLUMN)
-            st.session_state[key] = guessed if guessed in options else NO_COLUMN
-        label = field["label"] + (" *" if field["required"] else "")
-        with map_cols[i]:
-            selected = st.selectbox(label, options, key=key)
-        mapping[fk] = None if selected == NO_COLUMN else selected
+            st.session_state[key] = guessed
+    mapping: dict[str, str | None] = {}
+    for field in CANONICAL_FIELDS:
+        fk = field["key"]
+        chosen = st.session_state.get(f"map_{scenario_key}_{fk}")
+        mapping[fk] = None if chosen in (None, NO_COLUMN) else str(chosen)
 
-    with st.expander("预览原始数据（前 5 行）", expanded=False):
-        st.dataframe(raw.head(5), width="stretch", hide_index=True)
+    mapped_count = sum(1 for value in mapping.values() if value)
+    edited = any(mapping.get(f["key"]) != norm_guess.get(f["key"]) for f in CANONICAL_FIELDS)
+    missing_content = mapping.get("content") is None
+    total_fields = len(CANONICAL_FIELDS)
+    if missing_content:
+        map_tone, map_badge = "err", "缺少必填「评论内容」"
+    elif edited:
+        map_tone, map_badge = "edit", f"已手动调整 · 已匹配 {mapped_count} / {total_fields}"
+    elif mapped_count == total_fields:
+        map_tone, map_badge = "ok", f"已自动匹配 {mapped_count} / {total_fields}"
+    else:
+        map_tone, map_badge = "plain", f"已匹配 {mapped_count} / {total_fields}（其余可留空）"
+    map_items = [
+        {"label": f["label"], "required": f["required"], "column": mapping.get(f["key"])}
+        for f in CANONICAL_FIELDS
+    ]
 
-    if mapping.get("content") is None:
-        st.warning("请先选择「评论内容」对应的列（必填），才能继续清洗。")
+    clean_df = None
+    report: dict | None = None
+    clean_html = ""
+    clean_expand = False
+    clean_error = ""
+    if not missing_content:
+        try:
+            clean_df, report = clean_reviews(raw, mapping)
+            st.session_state.clean_df = clean_df
+            st.session_state.clean_report = report
+            clean_html, clean_expand = ui.import_clean_summary_html(report)
+        except CleaningError as err:
+            clean_error = str(err)
+            st.session_state.clean_df = None
+            st.session_state.clean_report = None
+    else:
         st.session_state.clean_df = None
         st.session_state.clean_report = None
-        return
 
-    try:
-        clean_df, report = clean_reviews(raw, mapping)
-        st.session_state.clean_df = clean_df
-        st.session_state.clean_report = report
-    except CleaningError as err:
-        st.error(str(err))
-        st.session_state.clean_df = None
-        st.session_state.clean_report = None
-        return
+    with st.container(key="import_check_card"):
+        st.markdown(ui.import_mapping_summary_html(map_items, badge=map_badge, tone=map_tone), unsafe_allow_html=True)
+        with st.expander("调整字段映射", expanded=bool(missing_content), icon=":material/tune:"):
+            map_cols = st.columns(len(CANONICAL_FIELDS))
+            for i, field in enumerate(CANONICAL_FIELDS):
+                fk = field["key"]
+                label = field["label"] + (" *" if field["required"] else "")
+                with map_cols[i]:
+                    st.selectbox(label, options, key=f"map_{scenario_key}_{fk}")
+            st.caption("原始数据预览（前 5 行）")
+            st.dataframe(raw.head(5), width="stretch", hide_index=True)
 
-    st.divider()
-    st.subheader("清洗报告")
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("原始条数", report["raw_rows"])
-    m2.metric("有效条数", report["kept"])
-    m3.metric("过滤条数", report["dropped_total"])
-    m4.metric("去重删除", report["dropped_duplicate"])
-    m5.metric("保留率", f"{report['keep_rate']:.1f}%")
-    st.dataframe(pd.DataFrame(report_steps(report)), hide_index=True, width="stretch")
-
-    notes: list[str] = []
-    if report["has_date"]:
-        notes.append(f"时间范围：{report['date_min']} ~ {report['date_max']}；时间无法解析 {report['bad_dates']} 条")
-    else:
-        notes.append("未识别到可用的评论时间，后续将隐藏趋势图，环比与异常检测也会跳过")
-    if report["bad_ratings"]:
-        notes.append(f"评分越界（非 1–5）{report['bad_ratings']} 条，已置空")
-    if not report["has_rating"]:
-        notes.append("未识别到可用评分（可选字段，不影响分析）")
-    st.caption("；".join(notes) + "。")
-
-    with st.expander("清洗后预览（前 20 条，已做 HTML/URL 清理与手机号/邮箱打码）", expanded=False):
-        st.dataframe(clean_df.head(20), width="stretch", hide_index=True, height=260)
-
-    st.divider()
-    st.subheader("开始分析")
-    if llm["configured"]:
-        st.caption(
-            f"当前数据清洗后 {len(clean_df)} 条；将使用大模型 `{llm['model']}` 逐批抽取（每批 {batch_size()} 条，单条失败自动重试 1 次，仍失败跳过并记录）。"
-        )
-    else:
-        st.caption(
-            f"当前数据清洗后 {len(clean_df)} 条；未配置 LLM_API_KEY，将使用规则降级引擎即时完成分析（非大模型结果，页面会明确标注）。"
-        )
-    run_col, hint_col = st.columns([1, 2.2], vertical_alignment="center")
-    with run_col:
-        clicked = st.button("开始分析", type="primary", width="stretch", icon=":material/play_arrow:")
-    with hint_col:
-        existing = _get_analysis()
-        if existing is not None:
-            st.caption(
-                f"当前已有结果：{existing['meta'].get('n_valid', 0)} 条有效（{'大模型' if existing['meta'].get('mode') == 'llm' else '规则降级'}模式，"
-                f"来源：{'预计算示例' if st.session_state.get('result_source') == 'demo_precomputed' else '本次运行'}）；重新点击将覆盖。"
+        if missing_content:
+            st.markdown(
+                '<div class="rl-check-note">请先展开上方「调整字段映射」，为「评论内容」选择对应的列后才能清洗并分析。</div>',
+                unsafe_allow_html=True,
             )
-    if clicked:
-        _run_analysis_clicked()
+        elif clean_error:
+            st.error(clean_error)
+        elif report is not None and clean_df is not None:
+            st.markdown('<div class="rl-check-sep"></div>', unsafe_allow_html=True)
+            st.markdown(clean_html, unsafe_allow_html=True)
+            with st.expander("查看清洗明细与预览", expanded=bool(clean_expand), icon=":material/fact_check:"):
+                m1, m2, m3, m4, m5 = st.columns(5)
+                m1.metric("原始条数", report["raw_rows"])
+                m2.metric("有效条数", report["kept"])
+                m3.metric("过滤条数", report["dropped_total"])
+                m4.metric("去重删除", report["dropped_duplicate"])
+                m5.metric("保留率", f"{report['keep_rate']:.1f}%")
+                st.dataframe(pd.DataFrame(report_steps(report)), hide_index=True, width="stretch")
+                notes: list[str] = []
+                if report["has_date"]:
+                    notes.append(
+                        f"时间范围：{report['date_min']} ~ {report['date_max']}；时间无法解析 {report['bad_dates']} 条"
+                    )
+                else:
+                    notes.append("未识别到可用的评论时间，后续将隐藏趋势图，环比与异常检测也会跳过")
+                if report["bad_ratings"]:
+                    notes.append(f"评分越界（非 1–5）{report['bad_ratings']} 条，已置空")
+                if not report["has_rating"]:
+                    notes.append("未识别到可用评分（可选字段，不影响分析）")
+                st.caption("；".join(notes) + "。")
+                st.caption("清洗后预览（前 20 条，已做 HTML/URL 清理与手机号/邮箱打码）")
+                st.dataframe(clean_df.head(20), width="stretch", hide_index=True, height=240)
 
+    # 低频配置：固定标签体系查看与下载（默认折叠）
     with st.expander("查看当前场景的标签体系（固定枚举，保证跨期统计口径一致）", expanded=False):
         rows = [
             {
@@ -1885,6 +2026,50 @@ def render_data_tab() -> None:
             mime="application/json",
         )
 
+    # ---- 吸底操作条：唯一主操作，始终留在视口底部 ----
+    ready = clean_df is not None and len(clean_df) > 0
+    n_show = int(len(clean_df)) if clean_df is not None else rows_raw
+    pending = bool(source in ("upload", "paste") and st.session_state.get("result_payload") is None)
+    dock_label = "待分析数据" if pending else "当前数据"
+    dock_value = f"{current_src_cn} · {n_show} 条"
+    hint = ""
+    if not ready:
+        hint = "请先补全必填字段「评论内容」" if missing_content else "清洗未通过，请检查上方提示"
+    if llm["configured"]:
+        run_note = f"大模型 `{llm['model']}` 逐批抽取（每批 {batch_size()} 条），完成后自动切换到看板"
+    else:
+        run_note = "规则降级引擎即时完成（未配置 LLM_API_KEY，会明确标注），完成后自动切换到看板"
+
+    with st.container(key="import_dock"):
+        d1, d2 = st.columns([4.7, 3.5], vertical_alignment="center")
+        with d1:
+            st.markdown(ui.import_dock_summary_html(label=dock_label, value=dock_value, hint=hint), unsafe_allow_html=True)
+        with d2:
+            with st.container(
+                horizontal=True,
+                horizontal_alignment="right",
+                vertical_alignment="center",
+                gap="small",
+                key="import_dock_actions",
+            ):
+                if pending:
+                    st.button(
+                        "取消",
+                        key="import_cancel",
+                        on_click=_on_cancel_import,
+                        help="丢弃这份待分析数据，回到示例数据看板",
+                    )
+                clicked = st.button(
+                    f"开始分析（{n_show} 条）",
+                    type="primary",
+                    key="import_run_btn",
+                    icon=":material/play_arrow:",
+                    disabled=not ready,
+                    help=f"按当前字段映射与清洗结果开始分析（{run_note}）" if ready else "请先补全字段映射或检查清洗错误",
+                )
+        if clicked:
+            _run_analysis_clicked()
+
 
 # ---------------------------------------------------------------------------
 # 功能区 3：溯源质检
@@ -1892,7 +2077,7 @@ def render_data_tab() -> None:
 def render_quality_tab() -> None:
     analysis = _get_analysis()
     if analysis is None:
-        st.info("暂无分析结果。请先到「数据与标签」完成分析。")
+        st.info("暂无分析结果。请先到「数据导入」完成分析。")
         return
     base_payload = st.session_state.get("result_payload") or {}
     payload = _effective_payload() or base_payload
@@ -2275,7 +2460,7 @@ def _llm_client_or_none() -> LLMClient | None:
 def render_actions_tab() -> None:
     analysis = _get_analysis()
     if analysis is None:
-        st.info("暂无分析结果。请先到「数据与标签」完成分析。")
+        st.info("暂无分析结果。请先到「数据导入」完成分析。")
         return
     payload = _effective_payload() or {}
     _mode_banner(analysis)
