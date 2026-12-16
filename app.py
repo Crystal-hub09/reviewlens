@@ -1834,7 +1834,7 @@ def render_data_tab() -> None:
                 meta = st.session_state.get("upload_meta") or {}
                 title, action_label, action_cb, action_key = (
                     str(meta.get("name") or "已上传文件"),
-                    "更换文件",
+                    "更换数据",
                     _on_replace_upload,
                     "import_replace_upload",
                 )
@@ -1843,7 +1843,7 @@ def render_data_tab() -> None:
             else:
                 title, action_label, action_cb, action_key = (
                     "粘贴文本",
-                    "重新粘贴",
+                    "更换数据",
                     _on_replace_paste,
                     "import_replace_paste",
                 )
@@ -1854,7 +1854,13 @@ def render_data_tab() -> None:
                 with rc1:
                     st.markdown(ui.import_receipt_html(title, bits, sub), unsafe_allow_html=True)
                 with rc2:
-                    st.button(action_label, key=action_key, on_click=action_cb, width="stretch")
+                    st.button(
+                        action_label,
+                        key=action_key,
+                        on_click=action_cb,
+                        width="stretch",
+                        help="回到导入区，可上传新文件或重新粘贴文本",
+                    )
         else:
             # 空态：拖放卡下方三个次级入口（同一主流程外的备选路径）
             with st.container(horizontal=True, gap="small", vertical_alignment="center", key="import_secondary"):
