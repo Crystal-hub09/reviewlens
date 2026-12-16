@@ -31,7 +31,7 @@ from plotly.subplots import make_subplots
 # 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
 # 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
 # ---------------------------------------------------------------------------
-_BUILD_TAG = "1.3.1"
+_BUILD_TAG = "1.3.2"
 _LOCAL_MODULES = (
     "analytics",
     "calibration",

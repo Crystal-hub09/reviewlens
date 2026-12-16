@@ -398,7 +398,7 @@ tr.rl-detail-row[hidden] { display: none; }
 .st-key-drawer_close button { font-size: 12px !important; min-height: 28px !important; padding: 2px 10px !important; border-radius: 999px !important; }
 
 /* ---------- 数据导入工作台（单屏：拖放卡 / 回执 / 识别摘要 / 吸底操作条） ---------- */
-.st-key-page_data { max-width: 960px; margin: 0 auto; width: 100%; gap: .55rem !important; padding-bottom: 56px !important; }
+.st-key-page_data { max-width: 960px; margin: 0 auto; width: 100%; gap: .55rem !important; }
 .st-key-page_data [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 .rl-import-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin: 0; }
 .rl-import-head .rl-import-title { font-size: 22px; font-weight: 800; color: var(--rl-ink); line-height: 1.3; margin: 0; padding: 0; }
@@ -468,10 +468,15 @@ tr.rl-detail-row[hidden] { display: none; }
 .st-key-import_check_card [data-testid="stExpander"] summary:hover { color: var(--rl-primary-ink) !important; }
 .st-key-import_check_card [data-testid="stExpander"] summary p { font-size: 12.5px !important; font-weight: 500 !important; color: var(--rl-primary-ink) !important; }
 .st-key-import_check_card [data-testid="stExpander"] summary span[data-testid="stIconMaterial"] { font-size: 18px !important; color: #64748B !important; }
+/* 操作条默认在文档流内紧随内容（贴近「核对 → 开始分析」的动线，不被云端 Manage app 浮钮遮挡）；
+   仅当主区内容超出一屏（展开明细 / 矮窗口）时由脚本加 .is-fixed 吸底，并自动避让右下角浮钮 */
 .st-key-import_dock {
-  position: fixed; left: 18px; right: 18px; bottom: 10px; z-index: 70;
   background: #FFFFFF; border: 1px solid #D7E5FF; border-left: 3px solid var(--rl-primary); border-radius: 12px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, .14); padding: 9px 14px !important; gap: .3rem;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .10); padding: 9px 14px !important; gap: .3rem;
+}
+.st-key-import_dock.is-fixed {
+  position: fixed; left: 18px; right: auto; bottom: 10px; z-index: 70;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, .14);
 }
 .rl-dock-label { font-size: 11px; color: #94A3B8; line-height: 1.3; }
 .rl-dock-val { font-size: 13.5px; font-weight: 700; color: #111827; line-height: 1.45; }
@@ -513,6 +518,93 @@ PARENT_SCRIPT = r"""
 (function(){
   var w = window.parent, d;
   try { d = w.document; } catch (e) { return; }
+  // 0) 导入页操作条排布 / 切页回顶：每次注入都重新注册（Streamlit 重跑会重建桥接 iframe，旧 iframe 域的定时器与观察器会被销毁），
+  //    各部分独立兜底，避免一处失败导致全部失效；重复注册时函数幂等，无副作用
+  //    操作条按需吸底：默认随内容高度排布，溢出时吸底并避让右下角浮钮
+  w.__rlPlaceDock = function(){
+    var el = d.querySelector('.st-key-import_dock');
+    if (!el) return;
+    var page = d.querySelector('.st-key-page_data');
+    var main = d.querySelector('[data-testid="stMain"]');
+    // 估算「操作条回到文档流」时的总高度：吸底态 scrollHeight 含我们补的 padding-bottom 且不含操作条本身，需还原后再比较，
+    // 否则收起明细后 padding 会把页面撑高、操作条永远吸底
+    var fixedNow = el.classList.contains('is-fixed');
+    var pad = 0;
+    if (page) { pad = parseFloat(w.getComputedStyle(page).paddingBottom) || 0; }
+    var dockH = el.offsetHeight || 58;
+    var need = false;
+    if (main) {
+      var natural = main.scrollHeight - (fixedNow ? pad : 0) + (fixedNow ? dockH + 10 : 0);
+      need = natural > main.clientHeight + 8;
+    }
+    el.classList.toggle('is-fixed', need);
+    if (!need) {
+      el.style.position = ''; el.style.left = ''; el.style.width = ''; el.style.right = ''; el.style.bottom = '';
+      if (page) page.style.removeProperty('padding-bottom');
+      return;
+    }
+    // 避让右下角浮钮（Streamlit Cloud 的 Manage app 等）：在应用文档与顶层文档中查找并抬升操作条
+    var lift = 10;
+    try {
+      var docs = [d];
+      var topDoc = null;
+      try { topDoc = w.top && w.top.document; } catch (e) {}
+      if (topDoc && topDoc !== d) docs.push(topDoc);
+      for (var k = 0; k < docs.length; k++) {
+        var nodes = docs[k].querySelectorAll('button, a, [role="button"], [class*="manage" i], [id*="manage" i]');
+        for (var i = 0; i < nodes.length; i++) {
+          var n = nodes[i];
+          var t = (n.innerText || n.textContent || '').replace(/\s+/g, ' ').trim();
+          if (t.length > 60 || !/manage\s*app/i.test(t)) continue;
+          var mr = n.getBoundingClientRect();
+          if (mr.width > 0 && mr.height > 0 && mr.right > w.innerWidth - 360 && mr.bottom > w.innerHeight - 110) {
+            lift = Math.max(lift, Math.round(w.innerHeight - mr.top + 10));
+          }
+        }
+      }
+    } catch (e) {}
+    el.style.position = 'fixed';
+    el.style.bottom = lift + 'px';
+    if (page) {
+      var r = page.getBoundingClientRect();
+      if (r.width > 100) {
+        el.style.left = Math.max(0, Math.round(r.left)) + 'px';
+        el.style.width = Math.round(r.width) + 'px';
+        el.style.right = 'auto';
+      }
+      page.style.setProperty('padding-bottom', Math.round(el.offsetHeight + lift + 16) + 'px', 'important');
+    }
+  };
+  w.__rlAfterRender = function(cmd){
+    if (cmd !== 'scrollTop') return;
+    var go = function(){
+      var m = d.querySelector('[data-testid="stMain"]');
+      if (m) m.scrollTop = 0;
+      try { w.scrollTo(0, 0); } catch (e) {}
+    };
+    setTimeout(go, 40); setTimeout(go, 200); setTimeout(go, 480);
+  };
+  try {
+    var curPage = function(){
+      var keys = ['page_dash', 'page_data', 'page_quality', 'page_actions'];
+      for (var i = 0; i < keys.length; i++) {
+        if (d.querySelector('.st-key-' + keys[i])) return keys[i];
+      }
+      return null;
+    };
+    var lastPage = curPage();
+    var obs = new w.MutationObserver(function(){
+      var p = curPage();
+      if (p && lastPage && p !== lastPage) w.__rlAfterRender('scrollTop');
+      if (p) lastPage = p;
+      w.__rlPlaceDock();
+    });
+    obs.observe(d.body, { childList: true, subtree: true });
+  } catch (e) {}
+  try { w.addEventListener('resize', function(){ w.__rlPlaceDock(); }); } catch (e) {}
+  try { w.setInterval(function(){ w.__rlPlaceDock(); }, 600); } catch (e) {}
+  try { w.__rlPlaceDock(); } catch (e) {}
+
   if (!d || w.__rlUxBound) return;
   w.__rlUxBound = true;
 
@@ -645,49 +737,6 @@ PARENT_SCRIPT = r"""
     }
   } catch (e) {}
 
-  // 6) 切换功能区后回到顶部 + 导入页吸底操作条对齐主区（Streamlit 重跑会沿用旧滚动位置，落点会到看板中段）
-  w.__rlPlaceDock = function(){
-    var el = d.querySelector('.st-key-import_dock');
-    if (!el) return;
-    var page = d.querySelector('.st-key-page_data');
-    if (page) {
-      var r = page.getBoundingClientRect();
-      if (r.width > 100) {
-        el.style.left = Math.max(0, Math.round(r.left)) + 'px';
-        el.style.width = Math.round(r.width) + 'px';
-        el.style.right = 'auto';
-      }
-    }
-  };
-  w.__rlAfterRender = function(cmd){
-    if (cmd !== 'scrollTop') return;
-    var go = function(){
-      var m = d.querySelector('[data-testid="stMain"]');
-      if (m) m.scrollTop = 0;
-      try { w.scrollTo(0, 0); } catch (e) {}
-    };
-    setTimeout(go, 40); setTimeout(go, 200); setTimeout(go, 480);
-  };
-  try {
-    var curPage = function(){
-      var keys = ['page_dash', 'page_data', 'page_quality', 'page_actions'];
-      for (var i = 0; i < keys.length; i++) {
-        if (d.querySelector('.st-key-' + keys[i])) return keys[i];
-      }
-      return null;
-    };
-    var lastPage = curPage();
-    var obs = new w.MutationObserver(function(){
-      var p = curPage();
-      if (p && lastPage && p !== lastPage) w.__rlAfterRender('scrollTop');
-      if (p) lastPage = p;
-      w.__rlPlaceDock();
-    });
-    obs.observe(d.body, { childList: true, subtree: true });
-    w.addEventListener('resize', function(){ w.__rlPlaceDock(); });
-    w.setInterval(function(){ w.__rlPlaceDock(); }, 600);
-    w.__rlPlaceDock();
-  } catch (e) {}
 })();
 """
 

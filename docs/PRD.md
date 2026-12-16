@@ -1,9 +1,9 @@
-# ReviewLens（口碑透镜）PRD v2.3
+# ReviewLens（口碑透镜）PRD v2.4
 
-> 版本：v2.3 · 2026-12-16（v2.0 为 12-15 功能基线；v2.1 补充 v1.2 分析闭环升级：关键词检索 / 时间筛选与周期对比 / 人工校准 / Excel 与粘贴导入；v2.2 补充 v1.3 B 端决策看板改造：L1–L5 五级视觉分层 / 洞察摘要 / 业务分级优先级列表 / 主题洞察抽屉 / CI 规范；v2.3 补充 v1.3.1 导入工作台重构：单屏拖放 + 识别摘要 + 吸底操作条 / 待分析双状态 / 切页回顶 / 看板 L1 阅读顺序修正）
+> 版本：v2.4 · 2026-12-16（v2.0 为 12-15 功能基线；v2.1 补充 v1.2 分析闭环升级：关键词检索 / 时间筛选与周期对比 / 人工校准 / Excel 与粘贴导入；v2.2 补充 v1.3 B 端决策看板改造：L1–L5 五级视觉分层 / 洞察摘要 / 业务分级优先级列表 / 主题洞察抽屉 / CI 规范；v2.3 补充 v1.3.1 导入工作台重构：单屏拖放 + 识别摘要 + 操作条 / 待分析双状态 / 切页回顶 / 看板 L1 阅读顺序修正；v2.4 补充 v1.3.2：操作条改为「按需吸底」——默认随内容排布、仅内容超出一屏时吸底并避让 Streamlit Cloud 右下角「Manage app」浮钮）
 > 定位：应届生求职 **AI 应用开发实习生** 的 GitHub 作品集项目（同时可作为数据分析岗位作品）
 > 交付形态：可运行 Streamlit 应用 + 预计算示例首屏 + README + 60–90 秒演示视频 + 在线体验链接
-> 开发方式：vibe coding（AI 辅助编程），5 天单人交付（后续 v1.1 交互升级、v1.2 分析闭环升级、v1.3 决策看板升级、v1.3.1 导入体验重构）
+> 开发方式：vibe coding（AI 辅助编程），5 天单人交付（后续 v1.1 交互升级、v1.2 分析闭环升级、v1.3 决策看板升级、v1.3.1 导入体验重构、v1.3.2 操作条按需吸底）
 
 ---
 
@@ -87,8 +87,8 @@ reviewlens/
 │  └─ capture_assets.py    # Playwright + 本机 Edge 自动生成 24 张截图、预览 GIF、80.8 秒演示视频（仅素材生成用）
 ├─ tests/                  # 97 个 pytest 用例（离线，含 18 个 AppTest + 10 个 ui.py 单测 + 7 个 decision 用例）
 ├─ docs/
-│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md ~ release_notes_v1.3.1.md
-│  ├─ images/              # 24 张界面静帧（1440×900，含全页长图；17–21 为 v1.2 新增，22–24 为 v1.3 新增，05–07 与 21 已按 v1.3.1 导入工作台重拍）
+│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md ~ release_notes_v1.3.2.md
+│  ├─ images/              # 24 张界面静帧（1440×900，含全页长图；17–21 为 v1.2 新增，22–24 为 v1.3 新增，05–07 与 21 已按 v1.3.1 / v1.3.2 导入工作台重拍）
 │  ├─ test_reviews_movie.csv # 95 条影视短评测试 CSV（覆盖关键词 / 时间范围 / 周期对比 / 校准）
 │  └─ video/               # reviewlens-demo.mp4（80.8s，中文字幕）、reviewlens-preview.gif、timings.json
 ├─ .github/workflows/ci.yml # CI：依赖安装 → compileall 语法校验 + 密钥扫描 → pytest
@@ -208,7 +208,7 @@ reviewlens/
 - **二分类口径**：图表、筛选选项与好评率同步切换口径，卡片 `help` 显示公式。
 
 ### Tab 2 数据导入（v1.3.1 单屏导入工作台）
-- **页面结构（1440×900 单屏、零滚动完成主流程）**：页头（标题「数据导入」+ 一句任务说明「上传你的评论数据，字段与清洗结果会自动识别；核对无误后点击「开始分析」即可替换当前看板。」+ 右侧当前看板状态胶囊：已生效为「当前看板：{来源} · N 条」，上传 / 粘贴后未分析为黄色「待分析 · 尚未替换看板」）→ 上传卡（`import_source_card`）→ 识别摘要卡（`import_check_card`：字段映射 + 清洗检查）→ 标签体系 expander（低频，默认折叠）→ **吸底操作条**（`import_dock`）。整体限宽 960px 居中（`.st-key-page_data`）。
+- **页面结构（1440×900 单屏、零滚动完成主流程）**：页头（标题「数据导入」+ 一句任务说明「上传你的评论数据，字段与清洗结果会自动识别；核对无误后点击「开始分析」即可替换当前看板。」+ 右侧当前看板状态胶囊：已生效为「当前看板：{来源} · N 条」，上传 / 粘贴后未分析为黄色「待分析 · 尚未替换看板」）→ 上传卡（`import_source_card`）→ 识别摘要卡（`import_check_card`：字段映射 + 清洗检查）→ 标签体系 expander（低频，默认折叠）→ **操作条**（`import_dock`：默认紧随内容，仅内容超出一屏时吸底）。整体限宽 960px 居中（`.st-key-page_data`）。
 - **全局入口（可发现性）**：主区导航行右侧常驻「导入我的数据」主按钮（在数据导入页以外显示），点击直达本页并回到页面顶部；空状态页提供同样跳转按钮。
 - **拖放上传卡**：未选择文件时，`st.file_uploader` 的 dropzone 由 CSS `::before / ::after` 改写中文引导「拖拽 CSV / Excel 到这里，或点击选择文件」「支持 .csv / .xlsx · 单文件 ≤ 10MB · 必填列「评论内容」，其余可留空」，按钮改为蓝色胶囊「选择文件」；CSV（UTF-8 / GB18030 自动识别）与 Excel `.xlsx`（首个工作表）解析，解析失败就地红色报错并重置上传组件（保留原有数据状态）。拖放卡下方三个 `type="tertiary"` 次级入口：「粘贴文本」「下载 CSV 模板」（列：评论ID / 评论内容 / 评论时间 / 评分 / 点赞数 + 3 行示例，utf-8-sig）「用示例数据体验」（重新载入示例并直达看板）。
 - **上传 / 粘贴回执态**：解析成功写入 `raw_df`、`source`（`upload` / `paste`）、`upload_meta` / `upload_sig`，清空旧 `result_payload` / `result_source` 与派生缓存（`_reset_outputs()`），拖放卡原地收成绿色回执（`import_receipt`：文件名 / 粘贴文本 · 大小 · 行数 · 列数 + 一句「已读取，字段与清洗结果已自动识别」），右侧按钮「更换数据」（`_on_replace_upload` / `_on_replace_paste`）回到空态（重新载入当前场景示例并保留粘贴面板）。
@@ -216,9 +216,9 @@ reviewlens/
 - **识别摘要卡（正常路径无需逐项配置）**：
   - **字段映射**：`guess_mapping` 自动匹配后只渲染两行摘要（标题 + 状态徽章 + 只读 chips「评论内容 * ← content」等）；徽章分支：`已自动匹配 5 / 5`（绿 `ok`）/ `已匹配 N / 5（其余可留空）`（灰 `plain`）/ `已手动调整 · 已匹配 N / 5`（蓝 `edit`）/ `缺少必填「评论内容」`（红 `err`）；「调整字段映射」`st.expander` 默认折叠（缺必填列时自动展开），内含 5 个 `selectbox` 与原始数据前 5 行预览。
   - **清洗检查**：调用 `clean_reviews` 后渲染一行摘要（`ui.import_clean_summary_html`）：正常为 `通过` 徽章 + 「N 条全部有效 · 过滤 0 · 去重 0 · 保留率 100.0%」；有过滤 / 去重 → 黄「有过滤 / 去重」且明细默认展开；评分越界 → 黄「部分字段已置空」且明细默认展开；缺时间列 → 灰「未识别到时间列」；「查看清洗明细与预览」`st.expander` 默认折叠，展开后含 5 个 metric（原始 / 有效 / 过滤 / 去重 / 保留率）、逐步过滤表、时间范围与越界说明、清洗后前 20 条预览（height 240）。
-  - 缺必填列时映射卡下方显示红字提示「请先展开上方「调整字段映射」，为「评论内容」选择对应的列后才能清洗并分析。」，吸底「开始分析」按钮禁用并在 help 说明原因。
-- **待分析 / 已生效双状态（v1.3.1）**：上传或粘贴成功只是把数据放进工作台，**不会立刻替换看板**；`result_payload is None` 时页头胶囊为黄色「待分析 · 尚未替换看板」，吸底条左侧标签为「待分析数据」并出现「取消」按钮（`_on_cancel_import`：丢弃待分析数据、重新载入示例并回到看板）；点「开始分析（N 条）」完成抽取后才写入新结果，跳转核心看板并回到页面顶部，看板顶部 `st.success` 提示「已切换为你的数据：上传文件（有效 N 条，耗时 X 秒，规则降级模式）」或「已重新分析示例数据（…）」（`_analysis_notice`，消费一次即清除）。
-- **吸底操作条**：`st.container(key="import_dock")` 以 `position: fixed; bottom: 10px` 固定于视口底部（父页面脚本 `__rlPlaceDock()` 按 `.st-key-page_data` 的 `getBoundingClientRect()` 对齐主区 left / width，DOM 变化、resize 与 600ms 轮询重算；页面容器 `padding-bottom: 56px` 预留空间）；左侧「待分析数据 / 当前数据」+「{来源} · N 条」+ 缺必填 / 清洗未过的黄色提示；右侧「取消」（仅待分析态）+ 主按钮「开始分析（N 条）」（带播放图标；缺必填或清洗未过时 `disabled=True`）；展开清洗明细后仍常驻视口。
+  - 缺必填列时映射卡下方显示红字提示「请先展开上方「调整字段映射」，为「评论内容」选择对应的列后才能清洗并分析。」，「开始分析」按钮禁用并在 help 说明原因。
+- **待分析 / 已生效双状态（v1.3.1）**：上传或粘贴成功只是把数据放进工作台，**不会立刻替换看板**；`result_payload is None` 时页头胶囊为黄色「待分析 · 尚未替换看板」，操作条左侧标签为「待分析数据」并出现「取消」按钮（`_on_cancel_import`：丢弃待分析数据、重新载入示例并回到看板）；点「开始分析（N 条）」完成抽取后才写入新结果，跳转核心看板并回到页面顶部，看板顶部 `st.success` 提示「已切换为你的数据：上传文件（有效 N 条，耗时 X 秒，规则降级模式）」或「已重新分析示例数据（…）」（`_analysis_notice`，消费一次即清除）。
+- **操作条（按需吸底，v1.3.2）**：`st.container(key="import_dock")` 默认 `position: static`，紧随标签体系折叠条之后（1440×900 空态 792–850，与内容底 783 仅一行间距，整页仍零滚动）；左侧「待分析数据 / 当前数据」+「{来源} · N 条」+ 缺必填 / 清洗未过的黄色提示；右侧「取消」（仅待分析态）+ 主按钮「开始分析（N 条）」（带播放图标；缺必填或清洗未过时 `disabled=True`）。父页面脚本 `__rlPlaceDock()`（DOM 变化 / resize / 600ms 轮询触发）判断主区是否超出一屏：估算「操作条回到文档流后的总高度」= 吸底态 `scrollHeight` − 动态 `padding-bottom` + 操作条高度 + 10，> `clientHeight + 8` 才加 `.is-fixed`（`position: fixed; bottom: 10px`，按 `.st-key-page_data` 的 `getBoundingClientRect()` 对齐 left / width，并动态设置页面 `padding-bottom` 预留空间；收起后移除，避免 padding 把页面撑高导致永远吸底）；吸底时在应用文档与顶层文档中查找文案含「Manage app」且位于右下角的浮钮，命中则把 `bottom` 抬到浮钮上方（约 58px）并同步加大 `padding-bottom`，避免被 Streamlit Cloud 浮钮遮挡。
 - **开始分析**：点击「开始分析（N 条）」→ `st.progress` + 状态文本实时显示「已处理 X / 共 Y；失败 Z」；失败条目可展开看原因；结束后自动切到看板并回到页面顶部。
 - **标签体系**：展示当前场景分组标签表（标签、定义、正反例），注明「固定枚举，保证跨期口径一致」；支持下载 `taxonomy.json`。
 
@@ -243,7 +243,7 @@ reviewlens/
 - **父页面桥接**：Streamlit 无法直接向前端注入事件脚本，`ui.bind_parent_behaviors()` 用 1px 高的同源 `st.iframe` 执行一次 `PARENT_SCRIPT`，以 `window.parent.document` 事件委托绑定复制 / 滚动高亮 / 表格排序、展开、列宽拖拽 / 窄屏自动折叠；iframe 容器用 CSS 隐藏，不占布局。
 - **v1.2 交互细节**：关键按钮带 Material 图标（导出报告 / 导入我的数据 / 开始分析 / 导出 CSV / 导出 Excel / 保存校准 / 撤销校准 / 导出 JSONL）；筛选标签统一蓝色胶囊（`#EFF6FF/#BFDBFE/#1D4ED8`）；系统提示条紧凑化（13px 字号、收紧 padding）；筛选条列宽上排 `[2.0, 1.45, 1.95]`、下排 `[1.5, 1.85, 1.75]` 且导出按钮高 34px，保证 1366×768 不折行；周期对比卡（`.rl-cmp-*`）置于四图之后；`button:focus-visible` 主题色焦点环。
 - **v1.3 决策看板细节**：洞察摘要卡片 `.rl-insight*`（渐变底、告警条、tone 标签）；业务优先级列表 `.rl-pri-list/.rl-pri-item`（序号、分级胶囊 `.rl-tier.block/.exp/.sug`、TOP1 `.is-top` 红渐变、选中 `.is-active`）；主题抽屉 `.st-key-drawer_panel` 固定浮层（`top:84px; right:18px; width:380px; max-height: calc(100vh - 112px); overflow-y:auto; z-index:99990`，≤900px 改底部面板），`.st-key-drawer_close` 收起码；摘要表行 class `row-pos/row-neg/row-neu` 浅底色 + hover `#EEF4FF`；`sec_insight` 卡片间距收紧（`.st-key-sec_insight { gap:0; margin:0 0 2px }`）；L5 原文依据默认折叠。
-- **v1.3.1 导入工作台细节**：`ui.py` 新增 `.st-key-page_data` 限宽居中与导入工作台样式（`.rl-import-head/-title/-sub/-chip(.is-pending)`、拖放卡 `::before/::after` + 胶囊按钮 + 隐藏原生说明、`.st-key-import_receipt` 绿色回执、`.st-key-import_secondary` tertiary 文字链接、`.st-key-import_check_card` 摘要行 `.rl-check-head/-title/-line/.rl-map-item/.rl-imp-badge(.ok/.edit/.err/.warn/.plain)`、吸底条 `.st-key-import_dock` + `.rl-dock-label/-val/-hint`）；父页面脚本新增 `__rlPlaceDock()`（吸底条对齐主区）与 `__rlAfterRender('scrollTop')`（切页回顶，`MutationObserver` 监听 `.st-key-page_dash/page_data/page_quality/page_actions` 切换兜底），`ui.bind_parent_behaviors(scroll_top=...)` 按需注入；`app.py` 的 `render_data_tab` 整体重写并新增回调 `_on_paste_toggle / _on_import_paste / _on_replace_upload / _on_replace_paste / _on_use_sample / _on_cancel_import`；`st.container(horizontal=True)` 内主按钮在 DOM 中会渲染隐藏副本（E2E 需 `.first`）；新增 `ui.import_header_html / import_receipt_html / import_mapping_summary_html / import_clean_summary_html / import_dock_summary_html`，并新增 2 个 AppTest 用例（待分析态与取消、缺必填禁用）。
+- **v1.3.1 导入工作台细节**：`ui.py` 新增 `.st-key-page_data` 限宽居中与导入工作台样式（`.rl-import-head/-title/-sub/-chip(.is-pending)`、拖放卡 `::before/::after` + 胶囊按钮 + 隐藏原生说明、`.st-key-import_receipt` 绿色回执、`.st-key-import_secondary` tertiary 文字链接、`.st-key-import_check_card` 摘要行 `.rl-check-head/-title/-line/.rl-map-item/.rl-imp-badge(.ok/.edit/.err/.warn/.plain)`、操作条 `.st-key-import_dock`（默认文档流内）+ `.is-fixed`（吸底态）+ `.rl-dock-label/-val/-hint`）；父页面脚本新增 `__rlPlaceDock()`（按需吸底 + 对齐主区 + 避让右下角 Manage app 浮钮）与 `__rlAfterRender('scrollTop')`（切页回顶，`MutationObserver` 监听 `.st-key-page_dash/page_data/page_quality/page_actions` 切换兜底），`ui.bind_parent_behaviors(scroll_top=...)` 按需注入；脚本每次注入都重新注册观察器 / resize / 定时器（Streamlit 重跑会重建桥接 iframe、旧 iframe 域的定时器会被销毁）；`app.py` 的 `render_data_tab` 整体重写并新增回调 `_on_paste_toggle / _on_import_paste / _on_replace_upload / _on_replace_paste / _on_use_sample / _on_cancel_import`；`st.container(horizontal=True)` 内主按钮在 DOM 中会渲染隐藏副本（E2E 需 `.first`）；新增 `ui.import_header_html / import_receipt_html / import_mapping_summary_html / import_clean_summary_html / import_dock_summary_html`，并新增 2 个 AppTest 用例（待分析态与取消、缺必填禁用）。
 - **响应式**：`max-width: 1366px` 时质量校验等 `stMetricValue` 五列指标字号自适应（1.35rem）避免省略号截断；`max-width: 1280px` 时图表 2×2 纵向堆叠、KPI 2 列，首次进入自动收起侧栏；`max-width: 900px` 时周期对比指标与主题增减单列；1366×768 下无横向滚动，首屏可见标题、控制区、4 张 KPI、效率条、筛选条与环比 / 预警。
 - **导出**：看板筛选条右上角「导出 CSV」（UTF-8-SIG）/「导出 Excel」（`export.excel_bytes`，`openpyxl` 写入「筛选结果」「筛选说明」两个 sheet；筛选说明含情感 / 主题 / 时间范围 / 关键词 / 命中数 / 运行模式等）；顶栏保留「导出报告 (MD)」；校准样本 JSONL；评论级 / 方面级 / 失败记录 / 任务清单 CSV。
 - **依赖**：`requirements.txt` 在原有 Streamlit / pandas / plotly / pydantic / openai 之外增加 `openpyxl>=3.1`。
@@ -340,7 +340,7 @@ reviewlens/
   11. 目录结构 + 数据来源与合规声明（示例数据为合成）
 - **禁止入库**：`.env`、`.streamlit/secrets.toml`、`data/app.db`、任何 API Key。
 - **CI 规范（v1.3）**：`.github/workflows/ci.yml` 依次执行依赖安装 → `python -m compileall` 语法校验（全部模块与 tests）→ 明文密钥扫描（`sk-` 模式，命中即失败）→ `pytest -q`；部署依赖 Streamlit Cloud 与仓库 `main` 绑定自动重新部署，不在 Actions 中保存部署密钥；API Key 只放 Streamlit Cloud Settings → Secrets 或本机 `.env`。
-- **发布**：打 tag `v1.0.0`（及 `v1.1.0` / `v1.2.0` / `v1.3.0` / `v1.3.1`）并建 Release，附演示视频或网盘链接；仓库组图放 `docs/images/`。
+- **发布**：打 tag `v1.0.0`（及 `v1.1.0` / `v1.2.0` / `v1.3.0` / `v1.3.1` / `v1.3.2`）并建 Release，附演示视频或网盘链接；仓库组图放 `docs/images/`。
 
 ---
 
@@ -356,6 +356,7 @@ reviewlens/
 - [ ] v1.1 / v1.2 迭代（全局筛选联动、关键词检索、时间范围与周期对比、人工校准、Excel / 粘贴导入）口径与 README 一致，新增测试纳入 `pytest` 与 CI
 - [ ] v1.3 决策看板改造（L1 洞察摘要 / L2 KPI 徽章 / L3 业务优先级列表与分级条形高亮 / L4 摘要表底色与 hover / L5 默认折叠 + 右侧主题抽屉 + 筛选条置顶 + CI 语法校验与密钥扫描），规则洞察摘要口径写入 PRD 与 README，新增 `decision.py` 测试纳入 `pytest` 与 CI
 - [ ] v1.3.1 导入工作台重构（单屏拖放卡 / 上传回执 / 字段映射与清洗摘要默认折叠 / 吸底「开始分析」/ 待分析与取消双状态 / 切页回顶 / 看板 L1 位于筛选条之前），页签更名「数据导入」，AppTest 覆盖待分析与缺必填禁用，截图与文档同步，共 97 个 pytest 全绿
+- [x] v1.3.2 导入操作条按需吸底（默认紧随内容、仅内容超出一屏时吸底并动态补 padding / 避让 Streamlit Cloud 右下角「Manage app」浮钮 / 修复重跑后桥接脚本定时器失效），重拍 05–07 与 21 截图，PRD v2.4 与 README 同步，97 个 pytest 全绿
 
 ---
 
