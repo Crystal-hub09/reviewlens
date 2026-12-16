@@ -15,11 +15,14 @@ import json
 import random
 import traceback
 from collections import defaultdict
+from datetime import datetime
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
+
+import ui
 
 from analytics import (
     LOW_CONFIDENCE_THRESHOLD,
@@ -57,9 +60,11 @@ from evaluation import (
 from export import (
     aspects_csv_bytes,
     build_markdown_report,
+    excel_bytes,
     failed_dataframe,
     markdown_bytes,
     reviews_csv_bytes,
+    reviews_dataframe,
     tasks_csv_bytes,
 )
 from insights import (
@@ -80,6 +85,9 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
+
+ui.inject_styles()
+ui.bind_parent_behaviors()
 
 SCENARIO_CFG = load_scenario_config()
 SCENARIOS: dict = SCENARIO_CFG["scenarios"]
@@ -108,7 +116,19 @@ OUTPUT_KEYS = [
     "golden_eval",
     "_analysis",
     "_analysis_key",
+    "_scoped_analysis",
 ]
+
+ALL_TOPICS = "全部主题"
+SENTI_ALL = "全部"
+DRILL_PAGE_SIZE = 6
+SENTI_LABEL_TO_KEYS = {
+    "正向": ("positive",),
+    "中性": ("neutral",),
+    "负向": ("negative",),
+    "好评": ("positive", "neutral"),
+    "差评": ("negative",),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -167,7 +187,18 @@ def _load_demo(scenario_key: str) -> None:
             payload = None
     st.session_state.result_payload = payload
     st.session_state.result_source = "demo_precomputed" if payload is not None else None
+    _reset_dash_filters()
     _reset_outputs()
+
+
+def _reset_dash_filters() -> None:
+    """切换数据 / 重跑分析时清空看板全局筛选与下钻页签状态。"""
+    st.session_state["dash_sentiment"] = SENTI_ALL
+    st.session_state["dash_topic"] = ALL_TOPICS
+    for key in list(st.session_state.keys()):
+        skey = str(key)
+        if skey.startswith(("drill_tabs", "drill_page_", "_dash_pending_")):
+            st.session_state.pop(key, None)
 
 
 def _on_scenario_change() -> None:
@@ -187,6 +218,8 @@ def _init_state() -> None:
     st.session_state.nav = NAV_DASH
     st.session_state.storage = Storage()
     st.session_state.scenario_key = DEFAULT_SCENARIO
+    st.session_state.dash_sentiment = SENTI_ALL
+    st.session_state.dash_topic = ALL_TOPICS
     _load_demo(DEFAULT_SCENARIO)
 
 
@@ -205,6 +238,87 @@ def _get_analysis() -> dict | None:
         st.session_state._analysis = analyze(payload, sentiment_mode=mode, top_n=top_n)
         st.session_state["_analysis_key"] = key
     return st.session_state._analysis
+
+
+# ---------------------------------------------------------------------------
+# 看板全局筛选：情感 / 主题（只联动统计展示，不重跑大模型、不写缓存）
+# ---------------------------------------------------------------------------
+def _sentiment_filter_options(mode: str) -> list[str]:
+    return ["全部", "好评", "差评"] if mode == "two" else ["全部", "正向", "中性", "负向"]
+
+
+def _matches_sentiment(sentiment_key: str, label: str) -> bool:
+    if label in ("全部", "", None):
+        return True
+    return sentiment_key in SENTI_LABEL_TO_KEYS.get(label, ())
+
+
+def _filter_payload(payload: dict, sentiment_label: str | None = None, topic: str | None = None) -> dict:
+    """按情感标签 / 主题裁剪 payload（评论级）；aspects 始终与保留评论同步。"""
+    reviews = list(payload.get("reviews", []) or [])
+    senti_active = bool(sentiment_label and sentiment_label != "全部")
+    topic_active = bool(topic and topic != ALL_TOPICS)
+    if senti_active:
+        reviews = [r for r in reviews if _matches_sentiment(str(r.get("overall_sentiment", "neutral")), str(sentiment_label))]
+    ids = {str(r.get("review_id")) for r in reviews}
+    aspects = [a for a in (payload.get("aspects", []) or []) if str(a.get("review_id")) in ids]
+    if topic_active:
+        topic_ids = {str(a.get("review_id")) for a in aspects if str(a.get("aspect")) == topic}
+        reviews = [r for r in reviews if str(r.get("review_id")) in topic_ids]
+        aspects = [a for a in aspects if str(a.get("review_id")) in topic_ids]
+    out = dict(payload)
+    out["reviews"] = reviews
+    out["aspects"] = aspects
+    out["failed"] = (payload.get("failed", []) or []) if not (senti_active or topic_active) else []
+    return out
+
+
+def _get_scoped_analysis(analysis: dict, payload: dict, sentiment_label: str, mode: str, top_n: int) -> dict:
+    """当前情感筛选范围内的重新聚合（主题排行 / 痛点 / 摘要）；未筛选时复用全量 analysis。"""
+    if sentiment_label in ("全部", "", None):
+        return analysis
+    key = (
+        f"{analysis['meta'].get('run_id')}:{analysis['meta'].get('scenario')}:"
+        f"{analysis['kpis']['n_valid']}:{sentiment_label}:{mode}:{top_n}"
+    )
+    cache = st.session_state.get("_scoped_analysis")
+    if isinstance(cache, dict) and cache.get("key") == key:
+        return cache["value"]
+    value = analyze(_filter_payload(payload, sentiment_label=sentiment_label), sentiment_mode=mode, top_n=top_n)
+    st.session_state["_scoped_analysis"] = {"key": key, "value": value}
+    return value
+
+
+def _clear_dash_sentiment() -> None:
+    st.session_state["dash_sentiment"] = SENTI_ALL
+
+
+def _clear_dash_topic() -> None:
+    st.session_state["dash_topic"] = ALL_TOPICS
+
+
+def _clear_dash_filters() -> None:
+    st.session_state["dash_sentiment"] = SENTI_ALL
+    st.session_state["dash_topic"] = ALL_TOPICS
+
+
+def _toggle_pie_sentiment(label: str) -> None:
+    st.session_state["dash_sentiment"] = SENTI_ALL if st.session_state.get("dash_sentiment") == label else label
+
+
+def _on_topic_select() -> None:
+    topic = st.session_state.get("dash_topic")
+    if topic and topic != ALL_TOPICS:
+        # 切主题筛选时同步打开下方对应的主题页签（在页签控件创建前写入状态）
+        st.session_state["drill_tabs"] = topic
+
+
+def _set_page(page_key: str, page: int) -> None:
+    st.session_state[page_key] = page
+
+
+def _on_only_neg_change(topic: str) -> None:
+    st.session_state[f"drill_page_{topic}"] = 1
 
 
 def _get_tasks(analysis: dict, payload: dict) -> list[dict]:
@@ -237,22 +351,38 @@ def _build_report(analysis: dict | None, payload: dict | None) -> str:
 
 
 def _mode_banner(analysis: dict) -> None:
-    """规则降级 / 预计算示例必须明确标注，避免把规则结果误认为大模型结果。"""
-    if analysis["meta"].get("mode") == "llm":
+    """规则降级 / 预计算示例必须明确标注，避免把规则结果误认为大模型结果；可关闭，切换配置后复现。"""
+    meta = analysis["meta"]
+    if meta.get("mode") == "llm":
         return
-    if analysis["meta"].get("fallback_from") == "llm":
+    if meta.get("fallback_from") == "llm":
         st.error(
-            f"大模型调用全部失败（{analysis['meta'].get('llm_failure_count', analysis['kpis']['n_skipped'])} 条均未成功），"
+            f"大模型调用全部失败（{meta.get('llm_failure_count', analysis['kpis']['n_skipped'])} 条均未成功），"
             "已自动切换为规则降级模式并展示规则结果；请检查 LLM_API_KEY / 网络 / 模型名后重新分析。"
         )
         return
     if st.session_state.get("result_source") == "demo_precomputed":
-        st.warning(
+        text = (
             "当前展示示例数据的预计算结果，由规则降级引擎生成（未配置 LLM_API_KEY），非大模型结果。"
             "配置 Key 后在「数据与标签」点击「开始分析」即可切换为大模型抽取。"
         )
     else:
-        st.warning("当前为规则降级模式（未配置 LLM_API_KEY），非大模型抽取结果；规则模式置信度上限 0.5。")
+        text = "当前为规则降级模式（未配置 LLM_API_KEY），非大模型抽取结果；规则模式置信度上限 0.5。"
+
+    # 关闭仅对当前「场景 + 运行 + 参数」组合生效；切换配置 / 重新分析会复现
+    banner_key = (
+        f"{meta.get('run_id')}:{meta.get('scenario')}:{st.session_state.get('result_source')}:"
+        f"{st.session_state.get('sentiment_mode')}:{st.session_state.get('top_n')}"
+    )
+    if st.session_state.get("_banner_dismissed_key") == banner_key:
+        return
+    b_col, x_col = st.columns([1, 0.06], vertical_alignment="center", gap="small")
+    with b_col:
+        st.warning(text)
+    with x_col:
+        if st.button("×", key="dismiss_mode_banner", help="关闭提示（切换场景 / 参数或重新分析后会再次显示）"):
+            st.session_state["_banner_dismissed_key"] = banner_key
+            st.rerun()
 
 
 def _fmt_pct(value: float) -> str:
@@ -362,82 +492,153 @@ def _base_layout(fig: go.Figure, height: int = 330) -> go.Figure:
         margin=dict(l=8, r=24, t=12, b=8),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(size=12),
+        font=dict(size=12, color="#334155"),
         showlegend=False,
+        hoverlabel=dict(bgcolor="#FFFFFF", bordercolor="#E2E8F0", font=dict(size=12, color="#1F2937")),
     )
     return fig
 
 
-def _chart_sentiment(sentiment: dict) -> go.Figure:
+def _rgba(hex_color: str, alpha: float) -> str:
+    """#RRGGBB -> rgba(r,g,b,alpha)，用于筛选高亮时弱化未选中的系列。"""
+    h = hex_color.lstrip("#")
+    if len(h) != 6:
+        return hex_color
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r},{g},{b},{alpha})"
+
+
+def _chart_sentiment(sentiment: dict, active_label: str | None = None) -> go.Figure:
+    labels = sentiment["labels"]
+    counts = sentiment["counts"]
+    pcts = sentiment["pcts"]
+    colors = sentiment["colors"]
+    active = active_label if active_label in labels else None
+    marker_colors = [
+        (colors[i] if (active is None or lab == active) else _rgba(colors[i], 0.22))
+        for i, lab in enumerate(labels)
+    ]
+    total = sum(counts)
+    if active is not None:
+        idx = labels.index(active)
+        center = f"<b>{labels[idx]}</b><br>{pcts[idx]}%"
+    else:
+        center = f"<b>{total}</b><br>有效评论"
     fig = go.Figure(
         go.Pie(
-            labels=sentiment["labels"],
-            values=sentiment["counts"],
-            hole=0.55,
+            labels=labels,
+            values=counts,
+            hole=0.58,
             sort=False,
             direction="clockwise",
-            marker=dict(colors=sentiment["colors"], line=dict(color="#FFFFFF", width=2)),
+            marker=dict(colors=marker_colors, line=dict(color="#FFFFFF", width=2)),
             texttemplate="%{label}<br>%{percent}",
             textposition="outside",
-            hovertemplate="%{label}：%{value} 条（%{percent}）<extra></extra>",
+            textfont=dict(size=12),
+            hovertemplate="<b>%{label}</b><br>条数：%{value} 条<br>占比：%{percent}<extra></extra>",
         )
     )
-    fig.update_layout(legend=dict(orientation="h", yanchor="bottom", y=-0.12, xanchor="center", x=0.5))
-    _base_layout(fig)
-    fig.update_layout(showlegend=True, legend=dict(orientation="h", yanchor="bottom", y=-0.14, xanchor="center", x=0.5))
-    return fig
+    fig.update_layout(
+        showlegend=False,
+        annotations=[dict(text=center, x=0.5, y=0.5, showarrow=False, font=dict(size=14, color="#334155"))],
+    )
+    return _base_layout(fig, height=300)
 
 
-def _chart_themes(themes_top: list[dict]) -> go.Figure:
+def _chart_themes(themes_top: list[dict], n_valid: int, selected_topic: str | None = None) -> go.Figure:
     ordered = list(reversed(themes_top))
     topics = [t["topic"] for t in ordered]
     vals = [t["mentions"] for t in ordered]
-    custom = [[t["negative"], t["neg_rate"], t["priority_score"], t["positive"]] for t in ordered]
+    n = max(int(n_valid or 0), 1)
+    custom = [
+        [
+            t["negative"],
+            t["neg_rate"],
+            t["priority_score"],
+            round(t["mentions"] / n * 100, 1),
+            t["positive"],
+            t["neutral"],
+        ]
+        for t in ordered
+    ]
+    if selected_topic:
+        colors = [COLOR_ACCENT if t["topic"] == selected_topic else _rgba(COLOR_ACCENT, 0.22) for t in ordered]
+    else:
+        colors = [COLOR_ACCENT for _ in ordered]
     fig = go.Figure(
         go.Bar(
             x=vals,
             y=topics,
             orientation="h",
-            marker_color=COLOR_ACCENT,
+            marker=dict(color=colors),
             text=vals,
             textposition="outside",
             cliponaxis=False,
             customdata=custom,
-            hovertemplate="%{y}<br>提及 %{x} 条（正向 %{customdata[3]} / 负面 %{customdata[0]}）<br>"
-            "负面提及率 %{customdata[1]}% · 优先级分 %{customdata[2]}<extra></extra>",
+            hovertemplate="<b>%{y}</b><br>提及 %{x} 条 · 占有效评论 %{customdata[3]}%<br>"
+            "负面 %{customdata[0]} 条 · 负面提及率 %{customdata[1]}%<br>"
+            "正向 %{customdata[4]} 条 · 中性 %{customdata[5]} 条 · 优先级分 %{customdata[2]}<extra></extra>",
         )
     )
     xmax = max(vals) if vals else 1
-    fig.update_xaxes(range=[0, xmax * 1.18], title=None, showgrid=True, gridcolor="rgba(128,128,128,0.15)")
+    fig.update_xaxes(range=[0, xmax * 1.2], title=None, showgrid=True, gridcolor="rgba(128,128,128,0.12)")
     fig.update_yaxes(title=None, automargin=True)
-    return _base_layout(fig)
+    return _base_layout(fig, height=330)
 
 
 def _chart_trend(trend: dict) -> go.Figure:
+    """双轴趋势：条数用实线；当日负面率用虚线 + 半透明面积；7 日均线用点线；异常日菱形标记。"""
     days = trend["days"]
     dates = [d["date"] for d in days]
+    pos = [d["positive"] for d in days]
+    neu = [d["neutral"] for d in days]
+    neg = [d["negative"] for d in days]
+    total = [d["total"] for d in days]
+    precise_rate = [round(d["negative"] / d["total"] * 100, 2) if d["total"] else 0.0 for d in days]
+    rate = [d["neg_rate"] for d in days]
+    rate_7d = [d["neg_rate_7d"] for d in days]
+    custom = [[p, n_, g, t, r] for p, n_, g, t, r in zip(pos, neu, neg, total, precise_rate)]
+
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(
         go.Scatter(
-            x=dates, y=[d["positive"] for d in days], name="正向条数", mode="lines+markers",
-            line=dict(color=COLOR_POS, width=2), marker=dict(size=5),
-            hovertemplate="%{x}<br>正向 %{y} 条<extra></extra>",
+            x=dates, y=pos, name="正向条数", mode="lines+markers",
+            line=dict(color=COLOR_POS, width=2.2, dash="solid"), marker=dict(size=5),
+            customdata=custom, hovertemplate="%{y} 条<extra></extra>",
         ),
         secondary_y=False,
     )
     fig.add_trace(
         go.Scatter(
-            x=dates, y=[d["negative"] for d in days], name="负向条数", mode="lines+markers",
-            line=dict(color=COLOR_NEG, width=2), marker=dict(size=5),
-            hovertemplate="%{x}<br>负向 %{y} 条<extra></extra>",
+            x=dates, y=neu, name="中性条数", mode="lines+markers",
+            line=dict(color=COLOR_NEU, width=1.6, dash="solid"), marker=dict(size=4),
+            customdata=custom, hovertemplate="%{y} 条<extra></extra>",
         ),
         secondary_y=False,
     )
     fig.add_trace(
         go.Scatter(
-            x=dates, y=[d["neg_rate_7d"] for d in days], name="负面率7日均线(%)", mode="lines",
-            line=dict(color=COLOR_NEU, width=1.5, dash="dot"),
-            hovertemplate="%{x}<br>7日均线 %{y}%<extra></extra>",
+            x=dates, y=neg, name="负向条数", mode="lines+markers",
+            line=dict(color=COLOR_NEG, width=2.2, dash="solid"), marker=dict(size=5),
+            customdata=custom, hovertemplate="%{y} 条<extra></extra>",
+        ),
+        secondary_y=False,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=dates, y=rate, name="当日负面率", mode="lines",
+            line=dict(color="#B45309", width=1.8, dash="dash"),
+            fill="tozeroy", fillcolor="rgba(180,83,9,0.09)",
+            customdata=custom,
+            hovertemplate="%{y}%（精确 %{customdata[4]}%；当日 %{customdata[3]} 条：正 %{customdata[0]} / 中 %{customdata[1]} / 负 %{customdata[2]}）<extra></extra>",
+        ),
+        secondary_y=True,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=dates, y=rate_7d, name="负面率7日均线", mode="lines",
+            line=dict(color="#64748B", width=1.5, dash="dot"),
+            hovertemplate="%{y}%<extra></extra>",
         ),
         secondary_y=True,
     )
@@ -453,43 +654,109 @@ def _chart_trend(trend: dict) -> go.Figure:
                 text=["异常" for _ in anomalies],
                 textposition="top center",
                 textfont=dict(color=COLOR_NEG, size=11),
-                hovertemplate="%{x}<br>异常日：负面 %{y} 条<extra></extra>",
+                hovertemplate="负面 %{y} 条（异常日）<extra></extra>",
             ),
             secondary_y=False,
         )
     fig.update_layout(
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=11)),
+        legend=dict(
+            orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
+            font=dict(size=11), itemclick="toggle", itemdoubleclick="toggleothers",
+        ),
         hovermode="x unified",
     )
-    fig.update_yaxes(title_text="条数", secondary_y=False, rangemode="tozero")
-    fig.update_yaxes(title_text="负面率 %", secondary_y=True, rangemode="tozero")
+    fig.update_yaxes(title_text="条数", secondary_y=False, rangemode="tozero", gridcolor="rgba(128,128,128,0.12)")
+    fig.update_yaxes(title_text="负面率 %", secondary_y=True, rangemode="tozero", showgrid=False)
     fig.update_xaxes(title=None, tickangle=-30)
     return _base_layout(fig, height=340)
 
 
-def _chart_pains(pains_top: list[dict]) -> go.Figure:
+def _chart_pains(pains_top: list[dict], n_valid: int, selected_topic: str | None = None) -> go.Figure:
     ordered = list(reversed(pains_top))
     topics = [t["topic"] for t in ordered]
     vals = [t["negative"] for t in ordered]
-    custom = [[t["neg_rate"], t["mentions"], t["priority_score"]] for t in ordered]
+    n = max(int(n_valid or 0), 1)
+    custom = [
+        [t["mentions"], t["neg_rate"], t["priority_score"], round(t["mentions"] / n * 100, 1)]
+        for t in ordered
+    ]
+    if selected_topic:
+        colors = [COLOR_NEG if t["topic"] == selected_topic else _rgba(COLOR_NEG, 0.22) for t in ordered]
+    else:
+        colors = [COLOR_NEG for _ in ordered]
     fig = go.Figure(
         go.Bar(
             x=vals,
             y=topics,
             orientation="h",
-            marker_color=COLOR_NEG,
+            marker=dict(color=colors),
             text=vals,
             textposition="outside",
             cliponaxis=False,
             customdata=custom,
-            hovertemplate="%{y}<br>负面 %{x} 条 / 提及 %{customdata[1]} 条<br>"
-            "负面提及率 %{customdata[0]}% · 优先级分 %{customdata[2]}<extra></extra>",
+            hovertemplate="<b>%{y}</b><br>负面 %{x} 条 · 占有效评论 %{customdata[3]}%<br>"
+            "提及 %{customdata[0]} 条 · 负面提及率 %{customdata[1]}%<br>优先级分 %{customdata[2]}<extra></extra>",
         )
     )
     xmax = max(vals) if vals else 1
-    fig.update_xaxes(range=[0, xmax * 1.2], title=None, showgrid=True, gridcolor="rgba(128,128,128,0.15)")
+    fig.update_xaxes(range=[0, xmax * 1.2], title=None, showgrid=True, gridcolor="rgba(128,128,128,0.12)")
     fig.update_yaxes(title=None, automargin=True)
-    return _base_layout(fig)
+    return _base_layout(fig, height=330)
+
+
+def _selected_topic_from_event(ev: object) -> str | None:
+    """从 st.plotly_chart(on_select="rerun") 的返回中取被点击条形的主题名。"""
+    try:
+        sel = getattr(ev, "selection", None)
+        if sel is None and isinstance(ev, dict):
+            sel = ev.get("selection")
+        points = getattr(sel, "points", None)
+        if points is None and isinstance(sel, dict):
+            points = sel.get("points")
+        if points is None and isinstance(sel, (list, tuple)):
+            points = sel
+        if not points:
+            return None
+        p = points[0]
+        if isinstance(p, dict):
+            y = p.get("y")
+        else:
+            y = getattr(p, "y", None)
+            if y is None and hasattr(p, "get"):
+                y = p.get("y")
+        return str(y) if y is not None else None
+    except Exception:
+        return None
+
+
+def _topic_snippets(payload: dict, aspects_by_review: dict[str, list[dict]], mentions_ids: list[str], topic: str, limit: int = 2) -> list[dict]:
+    """摘要表行内展开用的原文片段（按提及顺序取前 limit 条，带证据高亮）。"""
+    reviews_by_id = {str(r.get("review_id")): r for r in payload.get("reviews", [])}
+    out: list[dict] = []
+    for rid in mentions_ids:
+        rid = str(rid)
+        r = reviews_by_id.get(rid)
+        if r is None:
+            continue
+        mine = [a for a in aspects_by_review.get(rid, []) if a.get("aspect") == topic]
+        if not mine:
+            continue
+        senti_key = str(r.get("overall_sentiment", "neutral"))
+        evs = [str(a.get("evidence", "")) for a in mine if a.get("evidence")]
+        content = str(r.get("content", ""))
+        out.append(
+            {
+                "review_id": rid,
+                "date": r.get("date", ""),
+                "senti_key": senti_key,
+                "senti_label": SENT_CN.get(senti_key, senti_key),
+                "content_html": ui.highlight_evidence(content, evs),
+                "copy_text": content,
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -542,208 +809,455 @@ def render_dashboard() -> None:
         return
 
     payload = st.session_state.result_payload
+    mode = norm_sentiment_mode(st.session_state.sentiment_mode)
+    top_n = int(st.session_state.top_n)
+
+    # ---- 处理图表点击 / 跳转产生的待应用状态（必须早于控件创建） ----
+    pending_senti = st.session_state.pop("_dash_pending_sentiment", None)
+    if pending_senti is not None:
+        st.session_state["dash_sentiment"] = pending_senti
+    pending_topic = st.session_state.pop("_dash_pending_topic", None)
+    if pending_topic is not None:
+        st.session_state["dash_topic"] = pending_topic
+    pending_drill = st.session_state.pop("_dash_pending_drill_topic", None)
+
+    senti_options = _sentiment_filter_options(mode)
+    if st.session_state.get("dash_sentiment") not in senti_options:
+        st.session_state["dash_sentiment"] = SENTI_ALL
+    senti_label = str(st.session_state.get("dash_sentiment") or SENTI_ALL)
+
+    scoped = _get_scoped_analysis(analysis, payload, senti_label, mode, top_n)
+    valid_topics = [t["topic"] for t in scoped["themes"]]
+    topic_options = [ALL_TOPICS] + valid_topics
+    if st.session_state.get("dash_topic") not in topic_options:
+        st.session_state["dash_topic"] = ALL_TOPICS
+    topic_label = str(st.session_state.get("dash_topic") or ALL_TOPICS)
+    senti_active = senti_label != SENTI_ALL
+    topic_active = topic_label != ALL_TOPICS
+
     _mode_banner(analysis)
     k = analysis["kpis"]
     q = analysis["qoq"]
     trend = analysis["trend"]
 
-    # ---- KPI 行（4 张指标卡 + 1 张效率对比卡） ----
-    c1, c2, c3, c4, c5 = st.columns([1, 1, 1, 1, 1.35])
-    with c1:
-        st.metric("有效评论数", f"{k['n_valid']} 条", help="成功完成抽取的评论条数；失败跳过的不计入")
-        st.caption(f"原始 {k['n_raw']} 条 · 失败跳过 {k['n_skipped']} 条")
-    with c2:
-        good_help = "好评率 = 正向条数 / 有效评论数" + ("；二分类：好评 = 正向 + 中性" if k["mode"] == "two" else "（中性不计入分子）")
-        st.metric(
-            "整体好评率",
-            f"{k['good_rate']}%",
-            delta=(f"{q['good_delta_pp']:+.1f}pp 较前期" if q.get("available") else None),
-            help=good_help,
-        )
-        st.caption("好评 = 正向 + 中性" if k["mode"] == "two" else "正向 / 有效评论数")
-    with c3:
-        tt = k.get("top_theme")
-        st.metric("高频核心主题 TOP1", tt["topic"] if tt else "—")
-        if tt:
-            share = tt["mentions"] / max(k["n_valid"], 1) * 100
-            st.caption(f"提及 {tt['mentions']} 条 · 占有效评论 {share:.1f}%")
-    with c4:
-        tp = k.get("top_pain")
-        st.metric("最高发负面痛点", tp["topic"] if tp else "—")
-        if tp:
-            st.caption(f"负面 {tp['negative']} 条 · 负面提及率 {tp['neg_rate']}%")
-        else:
-            st.caption("未识别到负面痛点")
-    with c5:
-        eff = k["efficiency"]
-        with st.container(border=True):
-            st.caption("效率对比（人工按每条 30 秒估算）")
-            st.markdown(f"**{eff['n']} 条 · 工具耗时 {format_seconds(eff['actual_seconds'])}**")
-            st.markdown(
-                f"人工预估 {format_seconds(eff['manual_seconds'])} · 提效 **{_fmt_multiple(eff['multiple'])}**"
-            )
-            if eff["mode"] != "llm":
-                st.caption("规则降级模式不调用大模型，耗时极短；LLM 模式按真实调用耗时计算。")
+    # ---- KPI 交互卡片（全量口径；点击滚动并高亮对应模块） ----
+    delta_html = ""
+    if q.get("available"):
+        delta = float(q.get("good_delta_pp", 0.0))
+        cls = "up" if delta >= 0 else "down"
+        arrow = "▲" if delta > 0 else ("▼" if delta < 0 else "■")
+        delta_html = f'<span class="rl-kpi-delta {cls}">{arrow} {abs(delta):.1f}pp</span>'
+    tt = k.get("top_theme")
+    tp = k.get("top_pain")
+    share_tt = f"提及 {tt['mentions']} 条 · 占有效评论 {tt['mentions'] / max(k['n_valid'], 1) * 100:.1f}%" if tt else "暂无明确主题"
+    kpi_cards = [
+        {
+            "label": "有效评论数",
+            "value": str(k["n_valid"]),
+            "unit": "条",
+            "label_value": f"{k['n_valid']} 条",
+            "sub": f"原始 {k['n_raw']} 条 · 失败跳过 {k['n_skipped']} 条",
+            "target": "sec_drilldown",
+        },
+        {
+            "label": "整体好评率",
+            "value": f"{k['good_rate']}%",
+            "label_value": f"{k['good_rate']}%",
+            "delta_html": delta_html,
+            "sub": "好评 = 正向 + 中性" if k["mode"] == "two" else "正向 / 有效评论数",
+            "target": "sec_sentiment",
+        },
+        {
+            "label": "高频核心主题 TOP1",
+            "value": tt["topic"] if tt else "—",
+            "value_class": "topic",
+            "label_value": tt["topic"] if tt else "暂无",
+            "sub": share_tt,
+            "target": "sec_themes",
+        },
+        {
+            "label": "最高发负面痛点",
+            "value": tp["topic"] if tp else "—",
+            "value_class": "topic",
+            "label_value": tp["topic"] if tp else "暂无",
+            "sub": (f"负面 {tp['negative']} 条 · 负面提及率 {tp['neg_rate']}%" if tp else "未识别到负面痛点"),
+            "target": "sec_pains",
+        },
+    ]
+    st.markdown(ui.kpi_grid_html(kpi_cards), unsafe_allow_html=True)
 
-    # ---- 环比 + 异常预警 ----
-    col_q, col_a = st.columns([1.25, 1.25])
-    with col_q:
-        if q.get("available"):
-            direction = "上升" if q["neg_delta_pp"] > 0 else ("下降" if q["neg_delta_pp"] < 0 else "持平")
-            st.markdown(
-                f"**环比（后 50% 时段 vs 前 50% 时段）**：负面率 {q['neg_before']}% → {q['neg_after']}%"
-                f"（{direction} {abs(q['neg_delta_pp']):.1f}pp）；好评率 {q['good_before']}% → {q['good_after']}%"
-                f"（{q['good_delta_pp']:+.1f}pp）　<small>前后各 {q['n_before']} / {q['n_after']} 条</small>",
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(f"**环比**：未计算 —— {q.get('reason', '样本不足')}")
-    with col_a:
-        if trend["anomalies"]:
-            st.warning("异常预警：" + "；".join(
-                f"{a['date']} 负面率 {a['neg_rate']}%（基线 {a['baseline']}%，+{a['rise_pp']}pp，z={a['z']}，n={a['total']}）"
-                for a in trend["anomalies"]
-            ))
-        else:
-            st.caption("异常预警：" + str(trend.get("anomaly_note", "未检测到显著异常")))
-
-    # ---- 图表区 2×2 ----
-    r1c1, r1c2 = st.columns(2)
-    with r1c1:
-        st.markdown("##### 情感占比")
-        st.plotly_chart(_chart_sentiment(analysis["sentiment"]), width="stretch", config={"displayModeBar": False})
-    with r1c2:
-        st.markdown(f"##### 主题提及量排行（TOP {analysis['params']['top_n']}）")
-        if analysis["themes_top"]:
-            st.plotly_chart(_chart_themes(analysis["themes_top"]), width="stretch", config={"displayModeBar": False})
-        else:
-            st.info("未识别到明确主题。")
-    r2c1, r2c2 = st.columns(2)
-    with r2c1:
-        st.markdown("##### 情感趋势（按日）")
-        if trend["available"]:
-            st.plotly_chart(_chart_trend(trend), width="stretch", config={"displayModeBar": False})
-        else:
-            st.info(f"趋势图不可用：{trend.get('reason', '缺少评论时间字段')}")
-    with r2c2:
-        st.markdown("##### 负面痛点排行（TOP 8）")
-        if analysis["pains_top"]:
-            st.plotly_chart(_chart_pains(analysis["pains_top"]), width="stretch", config={"displayModeBar": False})
-        else:
-            st.info("未识别到负面痛点。")
-
-    # ---- 高频观点摘要表 ----
-    st.divider()
-    st.markdown("##### 高频观点摘要")
-    summaries = st.session_state.get("theme_summaries") or {}
-    summary_rows = []
-    for t in analysis["themes_top"]:
-        if t["positive"] >= t["negative"] and t["positive"] > 0:
-            dom = "正向"
-        elif t["negative"] > 0:
-            dom = "负向"
-        else:
-            dom = "中性"
-        s = summaries.get(t["topic"]) or {}
-        summary_rows.append(
-            {
-                "主题": t["topic"],
-                "分组": t["group"],
-                "情感倾向": dom,
-                "核心观点摘要": s.get("summary") or t["summary"],
-                "提及次数": t["mentions"],
-                "负面数": t["negative"],
-            }
-        )
-    if summary_rows:
-        st.dataframe(pd.DataFrame(summary_rows), hide_index=True, width="stretch")
-        st.caption(
-            "摘要来源：" + ("AI 生成（行动中心已生成主题摘要）" if summaries else "离线模板（基于该主题最高频原文证据片段）")
-            + "；在下方选择主题即可下钻原文依据。"
-        )
-    else:
-        st.info("暂无主题摘要。")
-
-    # ---- 主题下钻 ----
-    topics = [t["topic"] for t in analysis["themes_top"]]
-    if not topics:
-        return
-    drill_key = f"drill_topic_{analysis['params']['top_n']}"
-    if st.session_state.get(drill_key) not in topics:
-        st.session_state[drill_key] = topics[0]
-    selected_topic = st.selectbox("选择主题查看原文依据", topics, key=drill_key)
-    theme = next((t for t in analysis["themes_top"] if t["topic"] == selected_topic), None)
-    if theme is None:
-        return
-    st.caption(
-        f"「{theme['topic']}」：提及 {theme['mentions']} 条（正向 {theme['positive']} / 中性 {theme['neutral']} / 负向 {theme['negative']}）"
-        f"· 负面提及率 {theme['neg_rate']}% · 优先级分 {theme['priority_score']} · 平均置信度 {theme['avg_confidence']}"
+    eff = k["efficiency"]
+    st.markdown(
+        ui.efficiency_strip_html(
+            n=eff["n"],
+            actual_text=format_seconds(eff["actual_seconds"]),
+            manual_text=format_seconds(eff["manual_seconds"]),
+            multiple_text=_fmt_multiple(eff["multiple"]),
+            mode=str(eff["mode"]),
+        ),
+        unsafe_allow_html=True,
     )
 
-    reviews_by_id = {str(r["review_id"]): r for r in payload.get("reviews", [])}
+    # ---- 当前筛选结果导出数据（评论级明细；带会话内缓存） ----
+    filtered_payload = _filter_payload(payload, senti_label if senti_active else None, topic_label if topic_active else None)
+    filtered_df = reviews_dataframe(filtered_payload)
+    n_hit = len(filtered_df)
+    n_total = k["n_valid"]
+    scenario_key = st.session_state.get("scenario_key", "demo")
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    export_key = f"{analysis['meta'].get('run_id')}:{senti_label}:{topic_label}:{n_hit}"
+    exp_cache = st.session_state.get("_dash_export_cache")
+    if not isinstance(exp_cache, dict) or exp_cache.get("key") != export_key:
+        notes = {
+            "场景": SCENARIOS.get(scenario_key, {}).get("name", scenario_key),
+            "情感筛选": senti_label,
+            "主题筛选": topic_label,
+            "命中评论数": n_hit,
+            "有效评论总数": n_total,
+            "运行模式": "大模型" if analysis["meta"].get("mode") == "llm" else "规则降级",
+            "导出时间": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "说明": "当前筛选条件下的评论级明细；CSV 为 UTF-8-SIG，Excel 含本说明页。",
+        }
+        exp_cache = {
+            "key": export_key,
+            "csv": filtered_df.to_csv(index=False).encode("utf-8-sig"),
+            "xlsx": excel_bytes(filtered_df, notes),
+        }
+        st.session_state["_dash_export_cache"] = exp_cache
+
+    # ---- 全局筛选条 + 导出 ----
+    with st.container(key="dash_filter_card", border=True):
+        f1, f2, f3 = st.columns([2.05, 1.7, 1.4], vertical_alignment="bottom")
+        with f1:
+            st.segmented_control(
+                "情感筛选",
+                senti_options,
+                key="dash_sentiment",
+                help="按 AI 整体情感筛选下方模块；也可点击情感环形图下方的色块图例。",
+            )
+        with f2:
+            st.selectbox(
+                "主题筛选",
+                topic_options,
+                key="dash_topic",
+                on_change=_on_topic_select,
+                help="选中主题后：摘要表只保留该主题、下方原文页签自动切到该主题，排行图中高亮该条形；点击排行条形也可筛选。",
+            )
+        with f3:
+            with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small"):
+                st.download_button(
+                    "导出 CSV",
+                    data=exp_cache["csv"],
+                    file_name=f"reviewlens_{scenario_key}_filtered_{n_hit}条_{stamp}.csv",
+                    mime="text/csv",
+                    key="dl_filtered_csv",
+                    help="导出当前筛选结果的评论级明细（UTF-8-SIG，Excel 可直接打开）",
+                )
+                st.download_button(
+                    "导出 Excel",
+                    data=exp_cache["xlsx"],
+                    file_name=f"reviewlens_{scenario_key}_filtered_{n_hit}条_{stamp}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key="dl_filtered_xlsx",
+                    help="导出当前筛选结果为 .xlsx（含「筛选结果」与「筛选说明」两个工作表）",
+                )
+        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+            st.markdown(
+                f'<span class="rl-filter-count">命中 <b>{n_hit}</b> / {n_total} 条</span>',
+                unsafe_allow_html=True,
+            )
+            if senti_active:
+                st.button(
+                    f"情感：{senti_label} ✕",
+                    key="chip_remove_senti",
+                    on_click=_clear_dash_sentiment,
+                    help="点击移除情感筛选",
+                )
+            if topic_active:
+                st.button(
+                    f"主题：{topic_label} ✕",
+                    key="chip_remove_topic",
+                    on_click=_clear_dash_topic,
+                    help="点击移除主题筛选",
+                )
+            if senti_active or topic_active:
+                st.button(
+                    "清除全部",
+                    key="chip_clear_all",
+                    on_click=_clear_dash_filters,
+                    help="一键清除全部筛选条件",
+                )
+            else:
+                st.markdown(
+                    '<span class="rl-filter-hint">未设置筛选 · 下方主题排行 / 痛点 / 摘要表 / 原文依据随筛选联动；情感占比、趋势、环比为全量口径</span>',
+                    unsafe_allow_html=True,
+                )
+
+    # ---- 环比 + 异常预警（全量口径，空状态弱化展示） ----
+    ctx1, ctx2 = st.columns([1.05, 1.65])
+    with ctx1:
+        with st.container(key="context_qoq", border=True):
+            st.markdown("##### 环比 <span style='font-size:12px;font-weight:400;color:#94A3B8'>后 50% vs 前 50%</span>", unsafe_allow_html=True)
+            if q.get("available"):
+                direction = "上升" if q["neg_delta_pp"] > 0 else ("下降" if q["neg_delta_pp"] < 0 else "持平")
+                st.markdown(
+                    f"负面率 **{q['neg_before']}% → {q['neg_after']}%**（{direction} {abs(q['neg_delta_pp']):.1f}pp）  \n"
+                    f"好评率 **{q['good_before']}% → {q['good_after']}%**（{q['good_delta_pp']:+.1f}pp）"
+                )
+                st.caption(f"前后各 {q['n_before']} / {q['n_after']} 条 · 全量口径")
+            else:
+                st.markdown(ui.empty_state_html("环比未计算", q.get("reason", "样本不足")), unsafe_allow_html=True)
+    with ctx2:
+        with st.container(key="context_alert", border=True):
+            st.markdown("##### 异常预警 <span style='font-size:12px;font-weight:400;color:#94A3B8'>按日负面率 vs 前 28~7 天基线</span>", unsafe_allow_html=True)
+            if trend["anomalies"]:
+                st.warning("异常预警：" + "；".join(
+                    f"{a['date']} 负面率 {a['neg_rate']}%（基线 {a['baseline']}%，+{a['rise_pp']}pp，z={a['z']}，n={a['total']}）"
+                    for a in trend["anomalies"]
+                ))
+            else:
+                st.markdown(
+                    ui.empty_state_html("未检测到显著异常", str(trend.get("anomaly_note", "未检测到显著异常"))),
+                    unsafe_allow_html=True,
+                )
+
+    # ---- 图表区 2×2（可点击条形筛选 / 标准化 Tooltip / 高亮） ----
+    scope_note = f"范围：{senti_label}" if senti_active else "范围：全部评论"
+    with st.container(key="chart_row_top"):
+        r1c1, r1c2 = st.columns(2)
+        with r1c1:
+            with st.container(key="sec_sentiment", border=True):
+                st.markdown("##### 情感占比")
+                st.caption("点击下方色块图例筛选（再点一次取消）· 全量口径 · 悬停看条数与占比")
+                active_pie = senti_label if senti_active and senti_label in analysis["sentiment"]["labels"] else None
+                st.plotly_chart(
+                    _chart_sentiment(analysis["sentiment"], active_pie),
+                    width="stretch",
+                    config={"displayModeBar": False},
+                    key="dash_sentiment_chart",
+                )
+                s_labels = analysis["sentiment"]["labels"]
+                s_keys = analysis["sentiment"]["keys"]
+                s_counts = analysis["sentiment"]["counts"]
+                s_pcts = analysis["sentiment"]["pcts"]
+                with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+                    for lab, skey, cnt, pct in zip(s_labels, s_keys, s_counts, s_pcts):
+                        is_active = senti_label == lab
+                        st.button(
+                            f"{lab} {cnt} 条 · {pct}%",
+                            key=f"pie_leg_{skey}",
+                            type="primary" if is_active else "secondary",
+                            on_click=_toggle_pie_sentiment,
+                            args=(lab,),
+                            help=f"点击按「{lab}」筛选下方模块；再次点击取消",
+                        )
+        with r1c2:
+            with st.container(key="sec_themes", border=True):
+                st.markdown(f"##### 主题提及量排行（TOP {analysis['params']['top_n']}）")
+                st.caption(f"{scope_note} · 悬停看提及 / 占比 / 负面 · 点击条形按主题筛选")
+                if scoped["themes_top"]:
+                    themes_ev = st.plotly_chart(
+                        _chart_themes(
+                            scoped["themes_top"],
+                            scoped["kpis"]["n_valid"],
+                            topic_label if topic_active else None,
+                        ),
+                        width="stretch",
+                        config={"displayModeBar": False},
+                        key="dash_themes_chart",
+                        on_select="rerun",
+                        selection_mode="points",
+                    )
+                    clicked_topic = _selected_topic_from_event(themes_ev)
+                    if clicked_topic:
+                        new_topic = ALL_TOPICS if clicked_topic == topic_label else clicked_topic
+                        if new_topic != topic_label:
+                            st.session_state["_dash_pending_topic"] = new_topic
+                            st.session_state["_dash_pending_drill_topic"] = new_topic
+                            st.rerun()
+                else:
+                    st.markdown(ui.empty_state_html("当前筛选下没有主题数据", "调整情感筛选或清除筛选条件"), unsafe_allow_html=True)
+
+    with st.container(key="chart_row_bottom"):
+        r2c1, r2c2 = st.columns(2)
+        with r2c1:
+            with st.container(key="sec_trend", border=True):
+                st.markdown("##### 情感趋势（按日）")
+                st.caption("全量口径 · 实线 = 条数，虚线 + 浅色面积 = 当日负面率；点击图例切换显示/隐藏")
+                if trend["available"]:
+                    st.plotly_chart(
+                        _chart_trend(trend),
+                        width="stretch",
+                        config={"displayModeBar": False},
+                        key="dash_trend_chart",
+                    )
+                else:
+                    st.markdown(ui.empty_state_html("趋势图不可用", trend.get("reason", "缺少评论时间字段")), unsafe_allow_html=True)
+        with r2c2:
+            with st.container(key="sec_pains", border=True):
+                st.markdown("##### 负面痛点排行（TOP 8）")
+                st.caption(f"{scope_note} · 悬停看负面 / 提及 / 负面率 · 点击条形按主题筛选")
+                if scoped["pains_top"]:
+                    pains_ev = st.plotly_chart(
+                        _chart_pains(
+                            scoped["pains_top"],
+                            scoped["kpis"]["n_valid"],
+                            topic_label if topic_active else None,
+                        ),
+                        width="stretch",
+                        config={"displayModeBar": False},
+                        key="dash_pains_chart",
+                        on_select="rerun",
+                        selection_mode="points",
+                    )
+                    clicked_pain = _selected_topic_from_event(pains_ev)
+                    if clicked_pain:
+                        new_topic = ALL_TOPICS if clicked_pain == topic_label else clicked_pain
+                        if new_topic != topic_label:
+                            st.session_state["_dash_pending_topic"] = new_topic
+                            st.session_state["_dash_pending_drill_topic"] = new_topic
+                            st.rerun()
+                else:
+                    st.markdown(ui.empty_state_html("当前筛选下未识别到负面痛点", "清除筛选查看全部"), unsafe_allow_html=True)
+
+    # ---- 高频观点摘要表（纯前端排序 / 行内展开 / 拖拽列宽） ----
+    summaries = st.session_state.get("theme_summaries") or {}
+    scoped_payload = _filter_payload(payload, senti_label if senti_active else None)
     aspects_by_review: dict[str, list[dict]] = defaultdict(list)
-    for a in payload.get("aspects", []):
-        aspects_by_review[str(a["review_id"])].append(a)
-    member_ids = sorted(theme.get("mentions_ids", []))
-    only_neg = st.checkbox("仅看负面评论", key=f"drill_neg_{selected_topic}")
-    show_ids = []
-    drill_rows = []
-    for rid in member_ids:
-        r = reviews_by_id.get(rid)
-        if r is None:
-            continue
-        mine = [a for a in aspects_by_review.get(rid, []) if a["aspect"] == selected_topic]
-        if not mine:
-            continue
-        if only_neg and not any(a["sentiment"] == "negative" for a in mine):
-            continue
-        show_ids.append(rid)
-        drill_rows.append(
+    for a in scoped_payload.get("aspects", []):
+        aspects_by_review[str(a.get("review_id"))].append(a)
+    if topic_active:
+        chosen = next((t for t in scoped["themes"] if t["topic"] == topic_label), None)
+        base_themes = [chosen] if chosen else []
+    else:
+        base_themes = list(scoped["themes_top"])
+    summary_rows: list[dict] = []
+    snippets_by_topic: dict[str, list[dict]] = {}
+    for t in base_themes:
+        if t["positive"] >= t["negative"] and t["positive"] > 0:
+            dom_label, dom_cls = "正向", "pos"
+        elif t["negative"] > 0:
+            dom_label, dom_cls = "负向", "neg"
+        else:
+            dom_label, dom_cls = "中性", "neu"
+        s_item = summaries.get(t["topic"]) or {}
+        summary_rows.append(
             {
-                "评论ID": rid,
-                "日期": r.get("date", ""),
-                "原文": r.get("content", ""),
-                "该主题情感": "；".join(sorted({SENT_CN.get(a["sentiment"], "") for a in mine})),
-                "紧急度": "；".join(sorted({a.get("urgency", "low") for a in mine})),
-                "置信度": r.get("confidence"),
-                "证据片段": "；".join(a.get("evidence", "") for a in mine if a.get("evidence", "")),
+                "topic": t["topic"],
+                "group": t["group"],
+                "senti_label": dom_label,
+                "senti_cls": dom_cls,
+                "summary": s_item.get("summary") or t["summary"],
+                "mentions": t["mentions"],
+                "negative": t["negative"],
             }
         )
-    if drill_rows:
-        st.dataframe(pd.DataFrame(drill_rows), hide_index=True, width="stretch", height=260)
-    else:
-        st.info("当前筛选下没有评论。")
+        snippets_by_topic[t["topic"]] = _topic_snippets(scoped_payload, aspects_by_review, t.get("mentions_ids", []), t["topic"], limit=2)
 
-    if show_ids:
-        pick_key = f"drill_review_{selected_topic}"
-        if st.session_state.get(pick_key) not in show_ids:
-            st.session_state[pick_key] = show_ids[0]
-        pick = st.selectbox(
-            "查看单条评论证据卡",
-            show_ids,
-            format_func=lambda rid: f"{rid} · {str(reviews_by_id[rid].get('content', ''))[:26]}",
-            key=pick_key,
-        )
-        r = reviews_by_id[pick]
-        mine = [a for a in aspects_by_review.get(pick, []) if a["aspect"] == selected_topic]
-        content = str(r.get("content", ""))
-        for a in sorted(mine, key=lambda x: -len(str(x.get("evidence", "")))):
-            ev = str(a.get("evidence", ""))
-            if ev and ev in content:
-                content = content.replace(ev, f"**【{ev}】**", 1)
-        with st.container(border=True):
+    with st.container(key="sec_summary", border=True):
+        st.markdown("##### 高频观点摘要")
+        st.caption("点击表头「提及次数 / 负面数」排序 · 点击任意行在行内展开原文片段（无需跳转）· 拖拽表头右缘可调列宽")
+        if summary_rows:
             st.markdown(
-                f"**{pick}** · {r.get('date') or '无日期'} · AI 整体判定：{SENT_CN.get(r.get('overall_sentiment'), '')}"
-                f" · 置信度 {r.get('confidence')}"
+                ui.summary_table_html(summary_rows, snippets_by_topic, selected_topic=topic_label if topic_active else None),
+                unsafe_allow_html=True,
             )
-            st.markdown(content)
-            st.caption(
-                f"AI 摘要：{r.get('summary', '')}｜主题证据："
-                + " / ".join(
-                    f"「{a.get('evidence', '')}」（{SENT_CN.get(a.get('sentiment'), '')}，紧急度 {a.get('urgency', 'low')}，置信度 {a.get('confidence')}）"
-                    for a in mine
+            src_label = "AI 生成（行动中心已生成主题摘要）" if summaries else "离线模板（基于该主题最高频原文证据片段）"
+            extra = f" · 已按主题「{topic_label}」筛选" if topic_active else f" · 情感范围：{senti_label}"
+            st.caption(f"摘要来源：{src_label} · 共 {len(summary_rows)} 个主题{extra}。")
+        else:
+            st.markdown(ui.empty_state_html("当前筛选下暂无主题摘要", "清除筛选或调整情感筛选后查看"), unsafe_allow_html=True)
+
+    # ---- 原文依据：横向主题页签 + 证据高亮 + 复制原文 + 分页 ----
+    tab_themes = list(scoped["themes_top"])
+    if topic_active:
+        chosen = next((t for t in scoped["themes"] if t["topic"] == topic_label), None)
+        if chosen and all(t["topic"] != topic_label for t in tab_themes):
+            tab_themes.append(chosen)
+    with st.container(key="sec_drilldown", border=True):
+        st.markdown("##### 原文依据（按主题查看）")
+        st.caption("点击主题页签切换 · 原文中黄色高亮即该主题证据 · 每条评论可一键复制原文 · 长列表每页 6 条分页")
+        if not tab_themes:
+            st.markdown(ui.empty_state_html("当前筛选下没有可下钻的主题", "清除筛选后查看全部原文依据"), unsafe_allow_html=True)
+            return
+        tab_labels = [t["topic"] for t in tab_themes]
+        if pending_drill in tab_labels:
+            st.session_state["drill_tabs"] = pending_drill
+        elif st.session_state.get("drill_tabs") not in tab_labels:
+            st.session_state["drill_tabs"] = tab_labels[0]
+        tabs = st.tabs(tab_labels, key="drill_tabs", on_change="rerun")
+        reviews_by_id = {str(r.get("review_id")): r for r in scoped_payload.get("reviews", [])}
+        for tab, theme in zip(tabs, tab_themes):
+            if getattr(tab, "open", True) is False:
+                continue
+            with tab:
+                topic = theme["topic"]
+                st.markdown(
+                    f"**{topic}** · 提及 {theme['mentions']} 条（正向 {theme['positive']} / 中性 {theme['neutral']} / 负向 {theme['negative']}）"
+                    f" · 负面提及率 {theme['neg_rate']}% · 优先级分 {theme['priority_score']} · 平均置信度 {theme['avg_confidence']}"
                 )
-            )
+                ctrl1, ctrl2 = st.columns([1.0, 2.1], vertical_alignment="center")
+                with ctrl1:
+                    only_neg = st.checkbox(
+                        "仅看负面评论",
+                        key=f"drill_neg_{topic}",
+                        on_change=_on_only_neg_change,
+                        args=(topic,),
+                    )
+                items: list[tuple[dict, list[dict]]] = []
+                for rid in sorted(theme.get("mentions_ids", [])):
+                    rid = str(rid)
+                    r = reviews_by_id.get(rid)
+                    if r is None:
+                        continue
+                    mine = [a for a in aspects_by_review.get(rid, []) if a.get("aspect") == topic]
+                    if not mine:
+                        continue
+                    if only_neg and not any(a.get("sentiment") == "negative" for a in mine):
+                        continue
+                    items.append((r, mine))
+                pages = max(1, (len(items) + DRILL_PAGE_SIZE - 1) // DRILL_PAGE_SIZE)
+                page_key = f"drill_page_{topic}"
+                try:
+                    page = int(st.session_state.get(page_key, 1))
+                except (TypeError, ValueError):
+                    page = 1
+                page = max(1, min(page, pages))
+                st.session_state[page_key] = page
+                page_items = items[(page - 1) * DRILL_PAGE_SIZE: page * DRILL_PAGE_SIZE]
+                with ctrl2:
+                    scope_txt = f"情感范围：{senti_label} · " if senti_active else ""
+                    st.caption(
+                        f"{scope_txt}命中 {len(items)} 条"
+                        + (f" · 第 {page} / {pages} 页" if pages > 1 else "")
+                        + " · 证据片段在原文中高亮显示"
+                    )
+                if page_items:
+                    st.markdown("".join(ui.review_card_html(r, mine) for r, mine in page_items), unsafe_allow_html=True)
+                else:
+                    st.markdown(ui.empty_state_html("当前条件下没有评论", "取消勾选「仅看负面评论」或调整全局筛选试试"), unsafe_allow_html=True)
+                if pages > 1:
+                    p1, p2, p3 = st.columns([0.7, 1.2, 0.7], vertical_alignment="center")
+                    with p1:
+                        st.button(
+                            "上一页",
+                            key=f"drill_prev_{topic}",
+                            width="stretch",
+                            disabled=page <= 1,
+                            on_click=_set_page,
+                            args=(page_key, page - 1),
+                        )
+                    with p2:
+                        st.caption(f"第 {page} / {pages} 页 · 每页 {DRILL_PAGE_SIZE} 条 · 共 {len(items)} 条")
+                    with p3:
+                        st.button(
+                            "下一页",
+                            key=f"drill_next_{topic}",
+                            width="stretch",
+                            disabled=page >= pages,
+                            on_click=_set_page,
+                            args=(page_key, page + 1),
+                        )
 
 
 # ---------------------------------------------------------------------------
@@ -791,6 +1305,7 @@ def _run_analysis_clicked() -> None:
     meta = payload["meta"]
     st.session_state.result_payload = payload
     st.session_state.result_source = "run"
+    _reset_dash_filters()
     _reset_outputs()
     mode_note = "大模型" if meta["mode"] == "llm" else "规则降级"
     progress.progress(1.0, text=f"分析完成：有效 {meta['n_valid']} 条，失败跳过 {meta['n_skipped']} 条，耗时 {meta['duration_s']} 秒")
@@ -1414,10 +1929,14 @@ render_header(_current_analysis, _current_payload)
 page = render_nav()
 
 if page == NAV_DASH:
-    render_dashboard()
+    with st.container(key="page_dash"):
+        render_dashboard()
 elif page == NAV_DATA:
-    render_data_tab()
+    with st.container(key="page_data"):
+        render_data_tab()
 elif page == NAV_QUALITY:
-    render_quality_tab()
+    with st.container(key="page_quality"):
+        render_quality_tab()
 else:
-    render_actions_tab()
+    with st.container(key="page_actions"):
+        render_actions_tab()

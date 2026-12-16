@@ -154,12 +154,81 @@ def _app():
     return AppTest.from_file(str(app_path), default_timeout=90).run()
 
 
+def _kpi_html(at) -> str:
+    return next(m.value for m in at.markdown if "rl-kpi-grid" in m.value and "有效评论数" in m.value)
+
+
+def _summary_topics(at) -> list[str]:
+    import re
+
+    md = " ".join(m.value for m in at.markdown)
+    return re.findall(r'data-topic="([^"]+)"', md)
+
+
 def test_app_dashboard_has_four_charts_and_drilldown():
     at = _app()
     assert len(at.exception) == 0
     assert len(at.get("plotly_chart")) == 4
-    assert any("故事逻辑" in s.value for s in at.selectbox)  # 下钻主题
+    tab_labels = [t.label for t in at.tabs]
+    assert tab_labels[:2] == ["故事逻辑", "节奏"] and len(tab_labels) >= 5  # 原文依据横向主题页签
     assert any("异常预警" in w.value for w in at.warning)
+    assert at.get_by_key("dash_sentiment").value == "全部"
+    assert at.get_by_key("dash_topic").value == "全部主题"
+    assert len(_summary_topics(at)) == 10  # 高频观点摘要表（纯前端交互 HTML）
+    kpi = _kpi_html(at)
+    assert '有效评论数</span><span class="rl-kpi-value">66<small>条</small>' in kpi
+    assert 'data-scroll="sec_sentiment"' in kpi and 'data-scroll="sec_drilldown"' in kpi
+    down_keys = [getattr(d, "key", None) for d in at.get("download_button")]
+    assert "dl_filtered_csv" in down_keys and "dl_filtered_xlsx" in down_keys
+
+
+def test_app_global_filters_link_tables_and_tabs():
+    at = _app()
+    topics_all = _summary_topics(at)
+    assert len(topics_all) == 10
+
+    # 1) 分段控件按情感筛选：命中数、摘要表与图表范围联动
+    at.get_by_key("dash_sentiment").set_value("负向").run()
+    assert len(at.exception) == 0
+    md = " ".join(m.value for m in at.markdown)
+    assert "命中 <b>17</b> / 66 条" in md
+    assert [b.label for b in at.button if b.key == "chip_remove_senti"] == ["情感：负向 ✕"]
+    assert _summary_topics(at) != topics_all
+
+    # 2) 环形图下方色块图例：再次点击已选中的「负向」取消筛选
+    at.get_by_key("pie_leg_negative").click().run()
+    assert len(at.exception) == 0
+    assert at.get_by_key("dash_sentiment").value == "全部"
+    assert not [b for b in at.button if b.key == "chip_remove_senti"]
+
+    # 3) 主题筛选：摘要表只剩该主题一行，原文页签自动切到该主题
+    at.get_by_key("dash_topic").set_value("故事逻辑").run()
+    assert len(at.exception) == 0
+    assert _summary_topics(at) == ["故事逻辑"]
+    assert at.session_state["drill_tabs"] == "故事逻辑"
+    assert [b.label for b in at.button if b.key == "chip_remove_topic"] == ["主题：故事逻辑 ✕"]
+    md = " ".join(m.value for m in at.markdown)
+    assert "命中 <b>11</b> / 66 条" in md
+
+    # 4) 一键清除全部筛选
+    at.get_by_key("chip_clear_all").click().run()
+    assert len(at.exception) == 0
+    assert at.get_by_key("dash_sentiment").value == "全部"
+    assert at.get_by_key("dash_topic").value == "全部主题"
+    assert not [b for b in at.button if b.key and b.key.startswith("chip_")]
+    assert len(_summary_topics(at)) == 10
+
+
+def test_app_mode_banner_can_dismiss_and_returns_on_config_change():
+    at = _app()
+    assert any("当前展示示例数据的预计算结果" in w.value for w in at.warning)
+    at.get_by_key("dismiss_mode_banner").click().run()
+    assert len(at.exception) == 0
+    assert not any("当前展示示例数据的预计算结果" in w.value for w in at.warning)
+    # 切换侧栏配置后提示重新出现
+    [r for r in at.radio if r.label == "情感分类粒度"][0].set_value("二分类（好评 / 差评）").run()
+    assert len(at.exception) == 0
+    assert any("当前展示示例数据的预计算结果" in w.value for w in at.warning)
 
 
 def test_app_navigation_all_pages_render():
@@ -187,21 +256,23 @@ def test_app_run_analysis_from_data_tab_jumps_to_dashboard():
     assert len(at.exception) == 0
     assert [r for r in at.radio if r.label == "页面导航"][0].value == "核心看板"
     assert any("规则降级" in w.value for w in at.warning)
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics["有效评论数"] == "66 条"
+    assert '有效评论数</span><span class="rl-kpi-value">66<small>条</small>' in _kpi_html(at)
 
 
 def test_app_param_switches_take_effect_without_llm():
     at = _app()
     [r for r in at.radio if r.label == "情感分类粒度"][0].set_value("二分类（好评 / 差评）").run()
     assert len(at.exception) == 0
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics["整体好评率"] == "74.2%"  # (30+19)/66
+    assert '整体好评率</span><span class="rl-kpi-value">74.2%' in _kpi_html(at)  # (30+19)/66
+    # 二分类下环形图图例与筛选项切换为 好评 / 差评
+    legend_labels = [b.label for b in at.button if b.key and b.key.startswith("pie_leg_")]
+    assert legend_labels == ["好评 49 条 · 74.2%", "差评 17 条 · 25.8%"]
 
     [s for s in at.selectbox if s.label == "主题展示数量"][0].set_value("5").run()
     assert len(at.exception) == 0
     titles = [m.value for m in at.markdown if "主题提及量排行" in m.value]
     assert any("TOP 5" in t for t in titles)
+    assert len(at.tabs) == 5
 
 
 def test_app_weekly_report_and_markdown_export_work():

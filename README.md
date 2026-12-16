@@ -5,17 +5,17 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.50%2B-FF4B4B.svg)](https://streamlit.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-62%20passed-brightgreen.svg)](#测试与评测)
+[![Tests](https://img.shields.io/badge/tests-71%20passed-brightgreen.svg)](#测试与评测)
 [![Status](https://img.shields.io/badge/status-v1.0-blue.svg)](#开发进度)
 
-> 🎬 **演示视频（约 85 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)
+> 🎬 **演示视频（约 83 秒，中文字幕）**：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)
 > ｜ 在线体验：[reviewlens.streamlit.app](https://reviewlens-xne7vpyvtgin4oklg5agse.streamlit.app/)（Streamlit Cloud；当前未配 LLM Key，以示例数据 + 规则降级模式演示）
 >
 > ![首屏看板](docs/images/01-dashboard.png)
 >
 > ![首屏滚动预览 GIF](docs/video/reviewlens-preview.gif)
 >
-> 当前处于 v1.0 已发布状态（tag / Release `v1.0.0`，在线体验已上线）：4 个功能区、批量抽取管线、评测、行动中心与 62 个 pytest 均已跑通；未配置 API Key 时全流程规则降级演示，并如实标注。
+> 当前处于 v1.1 交互升级状态（tag `v1.1.0`，在线体验已上线；v1.0.0 为功能基线）：4 个功能区、批量抽取管线、评测、行动中心与 71 个 pytest 均已跑通；看板支持全局筛选联动、图表点击下钻、KPI 卡片跳转、摘要表排序 / 列宽拖拽 / 行内展开、主题 Tab 切换与筛选结果导出；未配置 API Key 时全流程规则降级演示，并如实标注。
 
 ## 这是什么
 
@@ -48,19 +48,33 @@
 | ![质量校验](docs/images/09-confusion-sample.png) | ![现场抽标](docs/images/10-live-label.png) |
 | **AI 行动中心**：一键生成口碑周报 | **痛点话术 + 完整 Markdown 报告导出** |
 | ![口碑周报](docs/images/12-weekly-report.png) | ![话术与报告](docs/images/14-report-preview.png) |
+| **全局筛选联动**：点环形图「负向」→ 命中 17/66 + 筛选标签，图表与表格同步过滤 | **表格交互**：按负面数排序 + 行内展开原文片段（带复制按钮） |
+| ![筛选联动](docs/images/15-dashboard-filtered.png) | ![表格交互](docs/images/16-summary-table-interaction.png) |
 
 > 截图环境：本机未配置 LLM Key，页面按**规则降级模式**运行并如实标注；配置 Key 后同一套界面与流程展示大模型结果。
-> 更多静帧见 `docs/images/`（`01-dashboard`、`03-dashboard-full`、`06-clean-report`、`08-quality-eval`、`11-actions-top`、`13-action-copy`）。
+> 更多静帧见 `docs/images/`（`01-dashboard`、`03-dashboard-full`、`04-drilldown`、`06-clean-report`、`08-quality-eval`、`10-live-label`、`11-actions-top`、`13-action-copy`）。
 
 ## 功能清单
 
 | 功能区 | 内容 |
 |---|---|
-| **核心看板**（默认） | KPI 卡（有效评论数 / 整体好评率 / 高频主题 TOP1 / 最高发负面痛点 / 效率对比）+ 环比与异常预警条 + 四张 Plotly 交互图（环形图、主题横向条形图、情感趋势折线含 7 日均线与异常标记、负面痛点排行）+ 高频观点摘要表 + 主题下钻原评与单条证据卡 |
+| **核心看板**（默认） | 4 张可点击 KPI 卡片（点击平滑滚动并高亮对应模块）+ 效率对比条 + 可关闭的系统提示条 + **全局筛选条**（情感分段筛选 / 主题下拉 / 筛选标签可单个或全部清除 / 命中计数 / 导出 CSV·Excel）+ 环比与异常预警（空状态弱化）+ 四张 Plotly 交互图（环形图点图例筛选情感、主题与痛点条形点击筛选主题、趋势双轴图实线 + 虚线面积、统一 Tooltip、选中高亮）+ 高频观点摘要表（表头排序 / 列宽拖拽 / 行内展开原文）+ 原文依据横向主题 Tab（逐主题分页、仅看负面、逐条复制原文） |
 | **数据与标签** | 导航右侧全局「导入我的数据」按钮一键进入；四步导入提示（上传 → 映射 → 清洗 → 开始分析）、可见的上传控件标签、CSV 上传（UTF-8 / GB18030 自动识别）、「下载 CSV 模板」（5 个标准列 + 3 行示例）、示例数据加载、字段映射、清洗报告（每步过滤条数 / 时间范围 / 越界提示）、开始分析（进度条 + 已处理 X / 共 Y + 失败数）、固定标签体系查看与下载 |
 | **溯源质检** | 按主题 / 情感 / 低置信度筛选原评；质量卡（抽检条数、情感一致率、主题完全一致率、低置信度占比、失败跳过率）；混淆矩阵；抽检对比表；`st.data_editor` 现场抽标 20 条实时算一致率；评论级 / 方面级 / 失败记录 CSV 导出 |
 | **AI 行动中心** | 口碑周报（4 段结构，可复制 Markdown 源码）；改进任务清单（按 `priority_score` 降序，状态可改并持久化到 SQLite，导出 CSV）；痛点内容生成（客服回复话术 / 产品优化需求描述 / 用户安抚文案，带引用评论 ID）；完整 Markdown 报告导出（含数据附录） |
-| **全局配置** | 左侧栏：情感粒度（三分类 / 二分类）、主题展示数量（TOP5 / 10 / 20，只做展示截断不重跑 LLM）、口径说明；顶栏：场景预设、数据来源与运行模式徽标、导出报告 |
+| **全局配置** | 左侧栏：情感粒度（三分类 / 二分类）、主题展示数量（TOP5 / 10 / 20，只做展示截断不重跑 LLM）、口径说明（折叠分组）；侧栏可折叠（右上角按钮收起，释放主区宽度）；顶栏：场景预设、数据来源与运行模式徽标、导出报告 |
+
+## 交互与前端工程亮点（v1.1）
+
+Streamlit 原生交互有限，本项目的看板交互层是专门做的「在 Streamlit 上补前端能力」的工程实践，面试时可重点讲：
+
+- **全局筛选联动**：点击环形图下方图例或主题 / 痛点条形 → 写入筛选状态并重跑 → 命中评论范围、主题排行、负面痛点、摘要表、原文 Tab 与分页全部同步；筛选标签可单个或全部清除；情感筛选下按范围重算派生指标并按 key 缓存。
+- **数据可点击下钻**：KPI 卡片点击 → `scrollIntoView` 平滑滚动 + 高亮动画（`rl-flash`）；摘要表行点击 → 内联展开原文片段；主题 Tab 切换后分页浏览评论。
+- **图表标准化**：所有图统一字体、hover 模板与主题色；双轴图「条数实线 / 负面率虚线 + 半透明面积」区分量纲；点击选中高亮、其余降低透明度；legend 点击显隐系列。
+- **表格增强**：表头点击排序（提及次数 / 负面数）、拖拽列宽、行 hover 高亮、行内展开，均由零依赖原生 JS 完成。
+- **零高 iframe 桥接**：Streamlit 自定义组件 iframe 无法触达父页面，`ui.py` 用 1px 高的同源 `st.iframe` 注入一段事件委托脚本到 `window.parent.document`（复制原文、滚动高亮、表格排序 / 展开 / 拖拽、1280px 以下自动收起侧栏），iframe 容器用 CSS 隐藏、不占布局。
+- **响应式与密度**：1366×768 无横向滚动；1280px 以下图表 2×2 自动纵向堆叠、KPI 2 列、首次进入自动收起侧栏。
+- **安全**：所有模型与用户文本经 `ui.esc()` 转义；证据高亮先转义再按片段长度倒序包裹 `<mark>`，不会注入原始 HTML。
 
 ## 架构与数据流
 
@@ -78,14 +92,16 @@ flowchart LR
     H --> K[app.py<br/>4 个功能区]
     I --> K
     J --> K
-    H --> L[export.py<br/>CSV / Markdown 报告]
+    H --> L[export.py<br/>CSV / Excel / Markdown 报告]
+    K <--> U[ui.py<br/>样式 · HTML 卡片 · 表格 / 复制 / 滚动交互]
 ```
 
 **模块职责**
 
 | 文件 | 职责 |
 |---|---|
-| `app.py` | Streamlit 页面与交互，不写业务计算 |
+| `app.py` | Streamlit 页面状态与布局组合，不写业务计算（看板筛选状态、图表配置、四页渲染） |
+| `ui.py` | 展示层：全局 CSS 设计令牌、HTML 片段（KPI 卡 / 筛选 / 摘要表 / 评论卡 / 空状态）、父页面交互脚本注入、HTML 转义与证据高亮 |
 | `config.py` | 读取 `.env` / `st.secrets`、路径、场景与标签读取 |
 | `cleaning.py` | CSV 解析、字段映射猜测、文本清洗、PII 打码、去重、清洗报告 |
 | `schema.py` | Pydantic v2 结果契约与规范化（枚举校验、evidence 子串校验、截断） |
@@ -97,7 +113,7 @@ flowchart LR
 | `analytics.py` | 指标聚合：KPI、主题/痛点、趋势、环比、异常检测、优先级分、提效倍数 |
 | `evaluation.py` | 人工评测集评测、混淆矩阵、现场抽标计算 |
 | `insights.py` | 主题摘要、周报、任务清单、痛点文案（LLM + 规则模板兜底 + 数字核验） |
-| `export.py` | CSV（UTF-8-SIG）与完整 Markdown 报告 |
+| `export.py` | CSV（UTF-8-SIG）、Excel（openpyxl 两 sheet：筛选结果 / 筛选说明）与完整 Markdown 报告 |
 | `scripts/` | `gen_demo_data.py` 生成示例数据；`precompute_demo.py` 生成预计算结果；`eval_report.py` 生成评测报告；`capture_assets.py` 自动生成截图与演示视频（仅素材生成用，运行项目不需要 playwright） |
 
 ## 关键设计
@@ -149,14 +165,14 @@ flowchart LR
 
 ## 测试与评测
 
-### 自动化测试（62 个用例，全部离线，不访问网络）
+### 自动化测试（71 个用例，全部离线，不访问网络）
 
 ```bash
 python -m pytest -q
-# 62 passed
+# 71 passed
 ```
 
-覆盖：清洗与脱敏、CSV 编码、字段猜测；Pydantic 校验（未知标签丢弃、证据降级、截断、中文别名）；JSON 宽松解析；规则引擎（证据子串、否定识别、无评分词典兜底）；管线（缓存命中、单条重试、批次失败降级、全部失败不崩）；存储降级；指标口径（好评率两种模式、去重计数、优先级公式、异常检测、环比门槛、提效倍数）；评测与现场抽标；文案生成（防幻觉数字核验与回退）；导出（BOM、列、报告章节）；以及 AppTest 页面主链路（默认看板、四图、导航四页、开始分析自动跳转、参数切换、周报生成）。
+覆盖：清洗与脱敏、CSV 编码、字段猜测；Pydantic 校验（未知标签丢弃、证据降级、截断、中文别名）；JSON 宽松解析；规则引擎（证据子串、否定识别、无评分词典兜底）；管线（缓存命中、单条重试、批次失败降级、全部失败不崩）；存储降级；指标口径（好评率两种模式、去重计数、优先级公式、异常检测、环比门槛、提效倍数）；评测与现场抽标；文案生成（防幻觉数字核验与回退）；导出（BOM、列、Excel 两 sheet、报告章节）；展示层 `ui.py`（HTML 转义、证据高亮、摘要表排序 / 拖拽 / 展开标记、KPI 跳转属性、评论卡复制按钮、空状态）；以及 9 个 AppTest 页面主链路（默认看板、四图、全局筛选联动与清除、提示条关闭与复现、导航四页、开始分析自动跳转、参数切换、周报生成）。
 
 ### 人工评测集结果（可复现）
 
@@ -217,8 +233,10 @@ python -m pytest -q
   2. `st.session_state.nav` 在导航控件实例化后不可写入 → 改用 `_go_nav` 中转键，在下一轮渲染控件创建前生效；
   3. 规则引擎否定窗口只有 3 个字，导致「配角也没有一个出戏的」被判成负面 → 放宽到 4 字 + 排除「不过 / 不错 / 不少」等非否定词；
   4. 评测报告脚本依赖 `tabulate`（`to_markdown`）导致缺依赖报错 → 自写不依赖第三方库的 Markdown 表格；
-  5. AppTest 里 `selectbox` 的整数选项在状态回放时序列化为字符串导致 `ValueError` → 主题展示数量改为字符串选项 + `format_func`。
-- **如何验证 AI 产出**：62 个 pytest（含 7 个 AppTest 页面交互测试）；`scripts/precompute_demo.py` 每次生成后自动断言「标签必须在枚举内」「证据必须是原文子串」；`scripts/eval_report.py` 可复现评测数字。
+  5. AppTest 里 `selectbox` 的整数选项在状态回放时序列化为字符串导致 `ValueError` → 主题展示数量改为字符串选项 + `format_func`；
+  6. `st.components.v1.html` 在 Streamlit 1.68 已标记弃用 → 改用 `st.iframe(height=1)` 注入同源脚本（`height=0` 会被判非法），并用 CSS 隐藏 iframe 容器；
+  7. 卡片内 `#####` 标题的容器高度被 flex 压缩为 3px，导致标题与下方说明重叠 → 为标题容器设置 `min-height` 并固定 h1 容器高度；顶栏默认白色遮住页面标题 → 顶栏改为透明背景 + 透传点击。
+- **如何验证 AI 产出**：71 个 pytest（含 9 个 AppTest 页面交互测试 + `ui.py` 展示层单测）；`scripts/precompute_demo.py` 每次生成后自动断言「标签必须在枚举内」「证据必须是原文子串」；`scripts/eval_report.py` 可复现评测数字。
 
 ## 快速开始
 
@@ -259,8 +277,8 @@ LLM_MODEL = "deepseek-chat"
 
 ### 演示素材（已生成，可重录）
 
-- 演示视频：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)（约 85 秒，1280×720，H.264，底部中文字幕条，`timings.json` 记录时长）；预览 GIF：[docs/video/reviewlens-preview.gif](docs/video/reviewlens-preview.gif)（首屏滚动 6 秒，约 1.3 MB）。
-- 静帧截图：`docs/images/01-dashboard.png` ~ `14-report-preview.png`（1440×900，`03-dashboard-full.png` 为全页长图）。
+- 演示视频：[docs/video/reviewlens-demo.mp4](docs/video/reviewlens-demo.mp4)（83 秒，1280×720，H.264，底部中文字幕条，`timings.json` 记录时长；脚本真实点击：图例筛选 → 清除筛选 → KPI 跳转高亮 → 摘要表行内展开 → 原文 Tab 分页 → 场景切换 → 开始分析 → 质检 → 行动中心 → 报告导出）；预览 GIF：[docs/video/reviewlens-preview.gif](docs/video/reviewlens-preview.gif)（首屏 6 秒，约 1.4 MB）。
+- 静帧截图：`docs/images/01-dashboard.png` ~ `16-summary-table-interaction.png`（16 张，1440×900，其中 `03-dashboard-full.png` 为全页长图）。
 - 一键重录（需要本机有 Edge；先启动服务，再执行）：
 
 ```bash
@@ -269,7 +287,7 @@ pip install playwright imageio-ffmpeg -i https://mirrors.cloud.tencent.com/pypi/
 python scripts/capture_assets.py --url http://localhost:8512 --mode all   # shots / video / all
 ```
 
-脚本会真实点击导航、切换场景预设、点击「开始分析」、展开混淆矩阵与现场抽标、生成周报与客服话术，并对场景切换做「结果指标校验 + 重试」，保证视频里的数字与页面一致。
+脚本会真实点击导航、切换场景预设、点击「开始分析」、展开混淆矩阵与现场抽标、生成周报与客服话术，并对场景切换做「结果指标校验 + 重试」，保证视频里的数字与页面一致；看板段还会真实点击环形图图例筛选、清除筛选、KPI 跳转与摘要表行内展开。
 
 ### 首次推送到 GitHub（需你登录账号）
 
@@ -297,7 +315,7 @@ git push -u origin main --tags --force
 
 ### 部署与演示（状态清单）
 
-- [x] 60–85 秒演示视频（带中文字幕）：`docs/video/reviewlens-demo.mp4`（84.5 秒）
+- [x] 60–90 秒演示视频（带中文字幕）：`docs/video/reviewlens-demo.mp4`（83.0 秒，7.2 MB）
 - [x] 首屏截图、全页长图与预览 GIF 入 `docs/images/`、`docs/video/`
 - [x] README 内嵌截图与视频入口；Release Notes 草稿 `docs/release_notes_v1.0.0.md`
 - [x] 本地已打 tag `v1.0.0`（推送后生效）
@@ -311,6 +329,7 @@ git push -u origin main --tags --force
 ```
 reviewlens/
 ├─ app.py                    # Streamlit 入口（4 个功能区）
+├─ ui.py                     # 展示层：全局样式、HTML 卡片、父页面交互脚本
 ├─ config.py                 # 环境变量 / secrets / 场景与标签读取
 ├─ cleaning.py               # CSV 解析、字段映射、清洗、脱敏、去重、清洗报告
 ├─ schema.py                 # Pydantic 结果契约与规范化校验
@@ -322,7 +341,7 @@ reviewlens/
 ├─ analytics.py              # 指标聚合（KPI / 主题 / 趋势 / 环比 / 异常 / 优先级分）
 ├─ evaluation.py             # 一致率 / 混淆矩阵 / 现场抽标
 ├─ insights.py               # 摘要 / 周报 / 任务 / 话术（LLM + 模板兜底 + 数字核验）
-├─ export.py                 # CSV 与完整 Markdown 报告
+├─ export.py                 # CSV / Excel（openpyxl）与完整 Markdown 报告
 ├─ config/
 │  ├─ taxonomy.json          # 3 个场景固定标签体系（43 个标签）
 │  └─ scenario.json          # 场景名、示例数据与结果路径、字段映射
@@ -338,10 +357,10 @@ reviewlens/
 ├─ docs/
 │  ├─ PRD.md                 # 产品需求、口径、Prompt 设计、排期（唯一口径来源）
 │  ├─ eval_report.md         # 可复现评测报告
-│  ├─ release_notes_v1.0.0.md # v1.0.0 Release Notes 草稿
-│  ├─ images/                # 14 张界面截图（1440×900）+ 全页长图
-│  └─ video/                 # reviewlens-demo.mp4（84.5s，H.264）、reviewlens-preview.gif、timings.json
-├─ tests/                    # 62 个 pytest 用例（离线）
+│  ├─ release_notes_v1.0.0.md / release_notes_v1.1.0.md # Release Notes
+│  ├─ images/                # 16 张界面截图（1440×900，含全页长图与 2 张交互演示）
+│  └─ video/                 # reviewlens-demo.mp4（83s，H.264）、reviewlens-preview.gif、timings.json
+├─ tests/                    # 71 个 pytest 用例（离线）
 ├─ .github/workflows/ci.yml  # GitHub Actions：安装依赖 + pytest
 ├─ .streamlit/config.toml    # 基础主题配置
 ├─ requirements.txt / .env.example / .gitignore / LICENSE / README.md
@@ -354,8 +373,9 @@ reviewlens/
 - [x] **Day 3** 核心看板（KPI / 环比 / 异常预警 / 四图 / 观点摘要 / 原文下钻 / 参数切换）
 - [x] **Day 4** 溯源质检（60 条评测集 / 混淆矩阵 / 现场抽标 / CSV 导出）与 AI 行动中心（周报 / 任务 / 话术 / 报告导出）
 - [x] **Day 5** 62 个 pytest（含页面主链路）+ 评测报告脚本 + README 定稿 + CI 配置
-- [x] **素材** 自动截图 14 张 + 84.5 秒带字幕演示视频 + 预览 GIF + Release Notes 草稿；本地 tag `v1.0.0`
+- [x] **素材** 自动截图 16 张 + 带字幕演示视频 + 预览 GIF + Release Notes；本地 tag `v1.0.0`
 - [x] 发布：推送 GitHub（CI 通过）、About/Topics、Release v1.0.0、Streamlit Cloud 在线体验上线
+- [x] **v1.1 交互升级** 侧栏可折叠与分组、Tab 化导航与切换过渡、可关闭提示条、全局筛选联动（环形图图例 / 条形点击 / 筛选标签）、KPI 卡片跳转高亮、统一 Tooltip 与双轴图虚实区分、摘要表排序 / 列宽拖拽 / 行内展开、原文主题 Tab 与分页复制、筛选结果 CSV / Excel 导出、空状态与 1280px 响应式；新增 `ui.py` 与 9 个测试（共 71 个）
 
 ## 路线图（暂不做 / Backlog）
 

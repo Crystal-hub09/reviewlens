@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from io import BytesIO
 
 import pandas as pd
 
@@ -99,6 +100,24 @@ def aspects_csv_bytes(payload: dict) -> bytes:
 
 def tasks_csv_bytes(tasks: list[dict]) -> bytes:
     return _to_csv_bytes(tasks_dataframe(tasks))
+
+def excel_bytes(df: pd.DataFrame, notes: dict[str, object] | None = None) -> bytes:
+    """评论级明细导出为 .xlsx（openpyxl）：筛选结果 + 筛选说明两个工作表。"""
+    bio = BytesIO()
+    with pd.ExcelWriter(bio, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="筛选结果")
+        ws = writer.sheets["筛选结果"]
+        for i, col in enumerate(df.columns, start=1):
+            values = [str(v) for v in df.iloc[:, i - 1].head(200).tolist()] if len(df) else []
+            width = max([len(str(col))] + [len(v) for v in values]) + 2
+            ws.column_dimensions[ws.cell(row=1, column=i).column_letter].width = min(max(width, 8), 60)
+        if notes:
+            notes_df = pd.DataFrame([{"字段": k, "值": v} for k, v in notes.items()])
+            notes_df.to_excel(writer, index=False, sheet_name="筛选说明")
+            ws2 = writer.sheets["筛选说明"]
+            ws2.column_dimensions["A"].width = 16
+            ws2.column_dimensions["B"].width = 56
+    return bio.getvalue()
 
 
 # ---------------------------------------------------------------------------

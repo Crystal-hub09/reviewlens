@@ -129,12 +129,12 @@ def test_app_smoke_default_and_scenario_switch():
     assert len(at.exception) == 0
     nav = [r for r in at.radio if r.label == "页面导航"][0]
     assert list(nav.options) == ["核心看板", "数据与标签", "溯源质检", "AI 行动中心"]
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics["有效评论数"] == "66 条"
-    assert metrics["整体好评率"] == "45.5%"
+    kpi_md = " ".join(m.value for m in at.markdown)
+    assert '有效评论数</span><span class="rl-kpi-value">66<small>条</small>' in kpi_md
+    assert '整体好评率</span><span class="rl-kpi-value">45.5%' in kpi_md
 
     at.selectbox[0].set_value("ecommerce").run()
     assert len(at.exception) == 0
-    metrics = {m.label: m.value for m in at.metric}
-    assert metrics["有效评论数"] == "49 条"
-    assert metrics["高频核心主题 TOP1"] == "质量做工"
+    kpi_md = " ".join(m.value for m in at.markdown)
+    assert '有效评论数</span><span class="rl-kpi-value">49<small>条</small>' in kpi_md
+    assert '高频核心主题 TOP1</span><span class="rl-kpi-value rl-topic">质量做工' in kpi_md

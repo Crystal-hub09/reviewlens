@@ -57,6 +57,7 @@
 ```
 reviewlens/
 ├─ app.py                  # Streamlit 入口：布局、4 个 Tab、交互；不写业务计算
+├─ ui.py                   # 展示层：全局样式、HTML 片段（KPI 卡/摘要表/评论卡/空状态）、父页面交互脚本（零高 iframe 桥接）
 ├─ config.py               # 读取 env / st.secrets；常量、路径、场景元信息
 ├─ prompts.py              # 所有 Prompt 模板 + PROMPT_VERSION；集中管理便于迭代
 ├─ schema.py               # Pydantic：LLM 抽取结果、任务、评测记录
@@ -67,7 +68,7 @@ reviewlens/
 ├─ analytics.py            # 指标聚合：KPI、主题、趋势、环比、异常、priority_score
 ├─ insights.py             # 基于统计与证据的周报 / 任务 / 话术 / 摘要生成
 ├─ evaluation.py           # 一致率、混淆矩阵、低置信度占比、现场抽标
-├─ export.py               # CSV(utf-8-sig) / Markdown 报告导出
+├─ export.py               # CSV(utf-8-sig) / Excel(openpyxl，两 sheet) / Markdown 报告导出
 ├─ storage.py              # SQLite：runs / reviews / aspects / cache / task_status
 ├─ config/
 │  ├─ taxonomy.json        # 3 个场景的固定标签体系（分组、定义、正反例）
@@ -81,11 +82,11 @@ reviewlens/
 │  ├─ precompute_demo.py   # 生成 demo 预计算结果
 │  ├─ eval_report.py       # 生成 docs/eval_report.md
 │  └─ capture_assets.py    # Playwright + 本机 Edge 自动截图 / 录制 60–90 秒演示视频（仅素材生成用）
-├─ tests/                  # 62 个 pytest 用例（离线）
+├─ tests/                  # 71 个 pytest 用例（离线，含 9 个 AppTest + ui.py 单测）
 ├─ docs/
-│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md
-│  ├─ images/              # 14 张界面静帧 + 全页长图（1440×900）
-│  └─ video/               # reviewlens-demo.mp4（约 85s，中文字幕）、reviewlens-preview.gif、timings.json
+│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md / release_notes_v1.1.0.md
+│  ├─ images/              # 16 张界面静帧（含全页长图与交互演示，1440×900）
+│  └─ video/               # reviewlens-demo.mp4（83s，中文字幕）、reviewlens-preview.gif、timings.json
 ├─ requirements.txt / .env.example / .gitignore / LICENSE / README.md
 └─ .github/workflows/ci.yml
 ```
@@ -157,22 +158,25 @@ reviewlens/
 ## 6. 页面与交互（4 个 Tab，默认看板）
 
 **顶栏**：项目名 + 场景预设下拉（影视短评 / 电商商品评论 / APP 用户反馈）+ 数据来源徽标（示例数据 / 上传数据）+ 模型状态徽标（LLM / 降级规则模式 / 未配置 Key）+ 「导出报告」快捷按钮。
-**左侧栏「分析参数配置」**：情感粒度（三分类 / 二分类：好评=正向+中性、差评=负向）、主题展示数（TOP5 / TOP10 / TOP20）、重新分析按钮、口径说明 expander、Prompt 版本与模型名。
-**导航**：主区使用横向 `st.radio` 替代 `st.tabs`，便于「开始分析」完成后自动切回看板；受 Streamlit 限制，控件状态通过 `_go_nav` 中转键在下一轮渲染前生效。
-**全局**：`layout="wide"`；情感粒度与主题展示数量为纯统计参数，修改后立即生效（不重跑 LLM）；切换功能区不重算；`st.session_state` 保存 `result_payload / raw_df / clean_df / clean_report / weekly_report / action_results / live_eval_result`。
+**左侧栏「分析参数配置」**：默认展开，右上角常显折叠按钮（折叠后主区占满宽度、左上角按钮可展开）；参数按功能分组（情感粒度 / 主题展示数量，口径说明为折叠分组）；情感粒度（三分类 / 二分类：好评=正向+中性、差评=负向）、主题展示数（TOP5 / TOP10 / TOP20）；Prompt 版本与模型名状态仅作说明。
+**导航**：主区使用横向 `st.radio`（`key="nav"`）并样式化为分段 Tab（选中项加粗 + 白底 + 底部主题色下划线）；右侧全局「导入我的数据」主按钮；受 Streamlit 限制，控件状态通过 `_go_nav` 中转键在下一轮渲染前生效，页面切换带淡入过渡；仅渲染当前页（懒加载）。
+**全局**：`layout="wide"`；情感粒度与主题展示数量为纯统计参数，修改后立即生效（不重跑 LLM）；切换功能区不重算；`st.session_state` 保存 `result_payload / raw_df / clean_df / clean_report / weekly_report / action_results / live_eval_result` 以及看板筛选状态 `dash_sentiment / dash_topic / drill_tabs / drill_page_*`。
 
 ### Tab 1 核心看板（默认）
-- **KPI 行**：有效评论数（原始/去重/跳过）、整体好评率（附环比 delta）、高频主题 TOP1（提及数、占比）、最高发负面痛点（负面条数、负面提及率）、**效率对比卡**（本次分析 N 条、工具耗时 X s、人工预估 N×30s、提效倍数 = 人工/实际，1 位小数，注明"按 30 秒/条估算"）。
-- **预警条**：异常检测命中的日期 + 负面率 + 基线偏离（无异常显示"未检测到显著异常"）。
-- **图表 2×2（Plotly 交互）**：
-  - 左上 情感占比环形图：正向绿 / 中性灰 / 负向红，标注百分比与条数；
-  - 右上 主题提及量横向条形图（TOP N，降序，数值标签）；
-  - 左下 情感趋势折线图：按日正向/负向条数，异常点标红注记；无时间字段则隐藏并提示；
-  - 右下 负面痛点横向条形图：按负面条数降序（TOP8），hover 显示负面提及率。
-  - 交互：hover 显示条数/占比；选择主题 → 联动下方原文列表。
-- **高频观点摘要表**：列 = 主题、分组、情感倾向、核心观点摘要、提及次数、负面数；下方以主题下拉选择联动原文列表与单条证据卡（替代行内展开，兼容 Streamlit 数据表限制）。摘要由"该主题下最高频的 evidence 片段 + 1 次主题汇总调用（受数字约束）"生成，保证与原文对得上。
-- **下钻面板**：选中主题后展示对应评论（ID、日期、原文高亮 evidence、AI 情感、置信度）；`st.dataframe(on_select="rerun")` 选中单条 → 详情卡。
-- **二分类模式**：图表与好评率同步切换口径，卡片 `help` 显示公式。
+- **KPI 交互卡片（4 张，`ui.kpi_grid_html`）**：有效评论数（原始/去重/跳过）、整体好评率（附环比 delta）、高频主题 TOP1（提及数、占比）、最高发负面痛点（负面条数、负面提及率）；hover 阴影上浮 + 轻微缩放，点击平滑滚动并高亮对应模块（`rl-flash`）；下方为**效率对比条**（本次分析 N 条、工具耗时 X s、人工预估 N×30s、提效倍数 = 人工/实际，注明"按 30 秒/条估算"）。
+- **系统提示条**：未配置 Key / 规则降级 / 大模型全部失败时显示，右上角 × 关闭后本次会话不再显示，切换场景、重跑分析或修改参数后复现。
+- **全局筛选条（`dash_filter_card`）**：情感筛选（`st.segmented_control`：全部 / 正向 / 中性 / 负向；二分类模式为全部 / 好评 / 差评）+ 主题筛选下拉 + 「导出 CSV」「导出 Excel」按钮；显示命中计数（`命中 X / N 条`）与当前筛选标签（可单个 × 清除或清除全部）。筛选变化时通过 `_get_scoped_analysis` 按情感范围重算一派生指标并缓存，主题排行 / 痛点 / 摘要表 / 原文依据同步联动；情感占比、趋势、环比、异常预警保持全量口径并在提示中注明。
+- **环比 + 异常预警卡片**：环比展示负面率 / 好评率前后对比与 delta；异常预警展示命中日期、负面率、基线偏离、z 值与当日样本量；无数据/无异常时用弱图标 + 浅灰空状态（`ui.empty_state_html`）。
+- **图表 2×2（Plotly 交互，统一 Tooltip 与主题色）**：
+  - 左上 情感占比环形图：正向绿 / 中性灰 / 负向红，中心标注有效评论总数与「有效评论数」；hover 显示分类 / 条数 / 占比；图例改为图下 3 个可点击胶囊按钮，点击即全局筛选对应情感（再次点击恢复全部），未选中扇区降低透明度；
+  - 右上 主题提及量横向条形图（TOP N，降序，数值标签）：hover 显示主题 / 提及次数 / 占有效评论比例 / 负面条数（含负面提及率、正向、中性、优先级分）；点击条形按该主题全局筛选，再次点击同一主题恢复全部；选中主题高亮、其余降透明度；
+  - 左下 情感趋势双轴图：按日正向 / 中性 / 负向条数为实线，当日负面率为虚线 + 半透明面积填充（右轴），叠加 7 日均线；异常日菱形标记；hover `x unified` 显示当日各情感绝对条数、负面率精确值与当日样本量；图例可点击切换系列显隐；
+  - 右下 负面痛点横向条形图（TOP8，按负面条数降序）：hover 显示主题 / 负面条数 / 占有效评论比例；点击条形与主题排行同样联动筛选；
+  - 无时间字段时隐藏趋势图并提示；页面顶部筛选变化时，筛选范围外的主题自动从选项中剔除。
+- **高频观点摘要表（`ui.summary_table_html`）**：列 = 主题、分组、情感倾向、核心观点摘要、提及次数、负面数；表头「提及次数」「负面数」可点击升 / 降序排序；列边界可鼠标拖拽调宽（`colgroup` + `.rl-resizer`）；行 hover 整行高亮；点击行内联展开原文片段（含证据高亮与「复制原文」按钮），再次点击收起；主题筛选激活时只保留该主题行并高亮。
+- **原文依据下钻（`drill_tabs`）**：横向 Tab 直接展示全部主题（不再用下拉框），点击即切换；每个主题内支持「仅看负面评论」、分页列表（每页 6 条，上一页 / 下一页）；每条评论为 `ui.review_card_html`（评论 ID、原文、AI 整体情感、置信度、AI 摘要、方面级证据高亮与紧急度），并带「复制原文」按钮；筛选条的情感筛选同步作用于列表范围。
+- **复制与滚动（`ui.PARENT_SCRIPT`，零高同源 iframe 注入父页面）**：事件委托实现 `[data-copy]` 复制（Clipboard API + `execCommand` 降级与「已复制」反馈）、`.rl-kpi[data-scroll]` 平滑滚动 + 高亮、排序 / 展开 / 拖拽列宽；1280px 以下首次进入自动收起侧栏（每会话一次，之后尊重用户手动展开）。
+- **二分类口径**：图表、筛选选项与好评率同步切换口径，卡片 `help` 显示公式。
 
 ### Tab 2 数据与标签
 - **全局入口（可发现性）**：主区导航行右侧常驻「导入我的数据」主按钮（在数据页以外显示），点击直达本页；空状态页提供同样跳转按钮。
@@ -195,6 +199,14 @@ reviewlens/
 - **改进任务清单**：主题行 = 优先级、问题主题、负面提及数、优先级分、建议动作、查看原文（expander）、状态；按 `priority_score` 降序；状态用 `st.data_editor` 可改（存 SQLite 或 session）；导出 CSV。
 - **痛点内容生成**：下拉选痛点主题 → 三个按钮/分段：客服统一回复话术、产品优化需求描述（问题 / 证据 / 影响面 / 建议 / 验收标准）、用户安抚文案；每段可复制；附引用评论 ID。
 - **完整报告导出**：合并「看板核心结论 + 周报 + 任务清单 + 质检与数据附录」为 Markdown，`download_button`；附录含数据来源、样本量、清洗与失败统计、模型、Prompt 版本、已知局限。
+
+### 6.1 视觉与工程规范（v1.1 交互升级）
+- **展示层独立**：`ui.py` 集中维护 `GLOBAL_CSS`、HTML 片段与父页面交互脚本，`app.py` 只负责状态与组合；所有用户/模型文本经 `ui.esc()` 转义，证据高亮由 `ui.highlight_evidence()` 按长度倒序转义后包裹 `<mark class="rl-mark">`。
+- **设计令牌**：`--rl-primary #2563EB`、`--rl-ink #1F2937`、`--rl-muted #6B7280`、`--rl-faint #94A3B8`、`--rl-line #E8EBF0`、圆角 8px；卡片统一 16px 内边距 + 极淡投影，模块间距 12–20px；模块标题 16px 加粗、指标数值 24px 加粗主色、辅助说明 12px 浅灰。
+- **父页面桥接**：Streamlit 无法直接向前端注入事件脚本，`ui.bind_parent_behaviors()` 用 1px 高的同源 `st.iframe` 执行一次 `PARENT_SCRIPT`，以 `window.parent.document` 事件委托绑定复制 / 滚动高亮 / 表格排序、展开、列宽拖拽 / 窄屏自动折叠；iframe 容器用 CSS 隐藏，不占布局。
+- **响应式**：`max-width: 1280px` 时图表 2×2 纵向堆叠、KPI 2 列，首次进入自动收起侧栏；1366×768 下无横向滚动，首屏可见标题、控制区、4 张 KPI、效率条、筛选条与环比 / 预警。
+- **导出**：看板筛选条右上角「导出 CSV」（UTF-8-SIG）/「导出 Excel」（`export.excel_bytes`，`openpyxl` 写入「筛选结果」「筛选说明」两个 sheet）；顶栏保留「导出报告 (MD)」。
+- **依赖**：`requirements.txt` 在原有 Streamlit / pandas / plotly / pydantic / openai 之外增加 `openpyxl>=3.1`。
 
 ---
 
