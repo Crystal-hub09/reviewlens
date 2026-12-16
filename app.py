@@ -31,7 +31,7 @@ from plotly.subplots import make_subplots
 # 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
 # 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
 # ---------------------------------------------------------------------------
-_BUILD_TAG = "1.3.7"
+_BUILD_TAG = "1.3.8"
 _LOCAL_MODULES = (
     "analytics",
     "calibration",
@@ -498,7 +498,7 @@ def _get_insight_brief(
     返回 dict 中若带 `_pending=True`，表示大模型版正在后台生成，前端需挂轮询片段自动替换。
     """
     key = (
-        f"{analysis['meta'].get('run_id')}:{analysis['meta'].get('scenario')}:"
+        f"{_BUILD_TAG}:{analysis['meta'].get('run_id')}:{analysis['meta'].get('scenario')}:"
         f"{analysis['kpis'].get('n_valid')}:{scope_label}:{cache_sig}:"
         f"{st.session_state.get('_calib_sig', '')}"
     )

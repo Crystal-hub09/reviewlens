@@ -53,11 +53,27 @@ def _numbers(text: str) -> set[str]:
     return {m.group(1) for m in _NUM_RE.finditer(text or "")}
 
 
+def _to_float(token: str) -> float | None:
+    try:
+        return float(token)
+    except (TypeError, ValueError):
+        return None
+
+
 def find_unverified_numbers(text: str, stats: dict) -> list[str]:
-    """找出文案里出现、但输入统计 JSON 里没有的数字（防编造核验）。"""
-    allowed = _numbers(json.dumps(stats, ensure_ascii=False))
-    found = _numbers(text)
-    return sorted(n for n in found if n not in allowed)
+    """找出文案里出现、但输入统计 JSON 里没有的数字（防编造核验）。
+
+    数值等价视为通过：模型写「50%」「70%」与统计里的 50.0 / 70.0 是同一个数，
+    不因小数位数写法不同被误判为编造。
+    """
+    allowed_tokens = _numbers(json.dumps(stats, ensure_ascii=False))
+    allowed_vals = [v for t in allowed_tokens if (v := _to_float(t)) is not None]
+    bad: list[str] = []
+    for n in sorted(_numbers(text)):
+        v = _to_float(n)
+        if v is None or not any(abs(v - a) <= 1e-9 for a in allowed_vals):
+            bad.append(n)
+    return bad
 
 
 def _make_client(client: LLMClient | None) -> tuple[LLMClient | None, dict]:

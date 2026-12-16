@@ -314,3 +314,12 @@ def test_cache_self_heal_list_covers_every_local_module():
     expected = {p.stem for p in root.glob("*.py")} - {"app"}
     assert local_modules == expected, f"缓存自愈清单缺失/多余：{expected ^ local_modules}"
     assert values["_BUILD_TAG"] == BUILD_TAG
+
+
+def test_find_unverified_numbers_accepts_equivalent_numeric_notation():
+    stats = {"负面提及率(%)": 50.0, "负面率(%)": 70.0, "好评率(%)": 44.4}
+    # 模型写 50% / 70%，统计里是 50.0 / 70.0 → 同一个数，不应判成编造
+    assert find_unverified_numbers("负面提及率 50%，当日负面率 70%。", stats) == []
+    # 真正不一致的数值仍要被拦截
+    assert find_unverified_numbers("负面提及率 50.5%", stats) == ["50.5"]
+    assert find_unverified_numbers("好评率 44%", stats) == ["44"]
