@@ -362,6 +362,9 @@ tr.rl-detail-row[hidden] { display: none; }
 .rl-insight-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 800; color: #1D4ED8; letter-spacing: .3px; }
 .rl-insight-kicker::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--rl-primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, .14); }
 .rl-insight-scope { font-size: 11.5px; color: #64748B; background: rgba(255, 255, 255, .78); border: 1px solid #DCE7FF; border-radius: 999px; padding: 2px 9px; }
+.rl-insight-scope-pending { color: #1D4ED8; border-color: #BFDBFE; background: #EFF6FF; }
+.rl-insight-scope-pending::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--rl-primary); animation: rl-pulse 1.1s ease-in-out infinite; }
+@keyframes rl-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .rl-insight-alert { display: flex; gap: 9px; align-items: flex-start; background: #FEF2F2; border: 1px solid #FECACA; border-radius: 8px; padding: 8px 11px; margin-bottom: 9px; }
 .rl-insight-alert .rl-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #DC2626; margin-top: 5px; box-shadow: 0 0 0 3px rgba(220, 38, 38, .14); }
 .rl-insight-alert b { display: block; color: #B91C1C; font-size: 12.5px; margin-bottom: 1px; }
@@ -993,7 +996,10 @@ def summary_table_html(rows: list[dict], snippets_by_topic: dict[str, list[dict]
 def insight_brief_html(brief: dict) -> str:
     """L1 智能舆情洞察摘要卡片：风险告警条 + 3–5 条编号业务结论。"""
     source = str(brief.get("source", "rule"))
+    pending = bool(brief.get("_pending"))
     src_label = {"llm": "大模型生成", "rule": "规则引擎", "rule_fallback": "规则兜底"}.get(source, "规则引擎")
+    if pending:
+        src_label = "规则引擎 · 大模型解读生成中"
     scope = esc(brief.get("scope", "全部评论"))
     alert = brief.get("alert")
     alert_html = ""
@@ -1014,11 +1020,14 @@ def insight_brief_html(brief: dict) -> str:
             f'<p>{esc(b.get("text", ""))}</p></div></li>'
         )
     note = str(brief.get("warning") or "").strip() or "结论基于当前筛选范围的统计与原文证据自动生成，点击指标卡可下钻对应模块。"
+    if pending:
+        note = "首屏先展示规则引擎结果，大模型版生成后会自动替换（无需刷新页面）。"
+    scope_cls = "rl-insight-scope rl-insight-scope-pending" if pending else "rl-insight-scope"
     return (
         '<section class="rl-insight">'
         '<div class="rl-insight-head">'
         '<span class="rl-insight-kicker">智能舆情洞察摘要</span>'
-        f'<span class="rl-insight-scope">{esc(scope)} · {esc(src_label)}</span>'
+        f'<span class="{scope_cls}">{esc(scope)} · {esc(src_label)}</span>'
         "</div>"
         f"{alert_html}"
         f'<ul class="rl-insight-list">{"".join(items)}</ul>'

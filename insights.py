@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import json
 import re
+import threading
+import time
+from typing import Callable
 
 from config import PROMPT_VERSION, get_llm_config, load_scenario_config
 from llm_client import LLMClient, LLMError
@@ -663,3 +666,72 @@ def generate_insight_brief(
             "model": "rule-template",
             "warning": f"LLM 摘要未通过校验（{str(err)[:80]}），已回退为规则洞察。",
         }
+
+
+class AsyncBriefRunner:
+    """洞察摘要后台任务表：大模型生成放线程里跑，页面首屏不被阻塞。
+
+    - start(key, work)：为 key 启动后台任务（同一 key 只跑一个）；并发已满时返回 False 不排队；
+    - poll(key)：返回 (status, value, error)，status ∈ missing / running / done；
+    - 线程安全：所有读写都在锁内；完成结果超过 ttl 秒自动清理，最多保留 ~48 条。
+    """
+
+    def __init__(self, max_running: int = 4, ttl: float = 900.0) -> None:
+        self._lock = threading.Lock()
+        self._jobs: dict[str, dict] = {}
+        self._max_running = max(1, int(max_running))
+        self._ttl = max(60.0, float(ttl))
+
+    def _prune_locked(self, now: float) -> None:
+        for key, job in list(self._jobs.items()):
+            if job.get("status") == "done" and now - float(job.get("finished", 0.0)) > self._ttl:
+                self._jobs.pop(key, None)
+        done = [(k, v) for k, v in self._jobs.items() if v.get("status") == "done"]
+        if len(done) > 48:
+            done.sort(key=lambda kv: float(kv[1].get("finished", 0.0)))
+            for key, _ in done[: len(done) - 24]:
+                self._jobs.pop(key, None)
+
+    def start(self, key: str, work: Callable[[], dict]) -> bool:
+        """启动后台任务；已在运行返回 False（不重复启动），并发已满返回 False（不排队）。"""
+        with self._lock:
+            self._prune_locked(time.time())
+            existing = self._jobs.get(key)
+            if existing is not None and existing.get("status") == "running":
+                return False
+            running = sum(1 for v in self._jobs.values() if v.get("status") == "running")
+            if existing is None and running >= self._max_running:
+                return False
+            self._jobs[key] = {"status": "running", "started": time.time(), "finished": 0.0, "value": None, "error": ""}
+
+        def _run() -> None:
+            value: dict | None = None
+            error = ""
+            try:
+                result = work()
+                value = result if isinstance(result, dict) else None
+                if value is None:
+                    error = "后台任务返回类型异常"
+            except Exception as err:  # noqa: BLE001 - 后台任务失败交由主线程回退规则版
+                error = f"{type(err).__name__}: {str(err)[:120]}"
+            with self._lock:
+                self._jobs[key] = {
+                    "status": "done",
+                    "started": time.time(),
+                    "finished": time.time(),
+                    "value": value,
+                    "error": error,
+                }
+
+        threading.Thread(target=_run, daemon=True, name="rl-insight-brief").start()
+        return True
+
+    def poll(self, key: str) -> tuple[str, dict | None, str]:
+        with self._lock:
+            job = self._jobs.get(key)
+            if not job:
+                return "missing", None, ""
+            if job.get("status") == "running":
+                return "running", None, ""
+            return "done", job.get("value"), str(job.get("error") or "")
+

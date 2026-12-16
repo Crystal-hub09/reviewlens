@@ -1,6 +1,6 @@
-# ReviewLens（口碑透镜）PRD v2.8
+# ReviewLens（口碑透镜）PRD v2.9
 
-> 版本：v2.8 · 2026-12-16（v2.0 为 12-15 功能基线；v2.1 补充 v1.2 分析闭环升级：关键词检索 / 时间筛选与周期对比 / 人工校准 / Excel 与粘贴导入；v2.2 补充 v1.3 B 端决策看板改造：L1–L5 五级视觉分层 / 洞察摘要 / 业务分级优先级列表 / 主题洞察抽屉 / CI 规范；v2.3 补充 v1.3.1 导入工作台重构：单屏拖放 + 识别摘要 + 操作条 / 待分析双状态 / 切页回顶 / 看板 L1 阅读顺序修正；v2.4 补充 v1.3.2：操作条改为「按需吸底」——默认随内容排布、仅内容超出一屏时吸底并避让 Streamlit Cloud 右下角「Manage app」浮钮；v2.5 补充 v1.3.3：示例数据状态条（身份徽章 + 导入动作 + 降级次级说明，LLM 模式也保留身份标注）与三场景示例统一 99 条；v2.6 补充 v1.3.4：四图确定性结论句 / 关键比例补分母 / 情感趋势整体基线虚线 / 报告首屏执行摘要 / 案例复盘页 docs/CASE_STUDY.md；v2.7 补充 v1.3.5：云端热进程缓存自愈清单补齐 `decision`，新增「清单覆盖根目录全部本地模块 + `_BUILD_TAG` 与 `config.BUILD_TAG` 一致」回归测试；v2.8 补充 v1.3.6：大模型抽取批次并发（默认 4）、默认每批 10 条、单次超时 120 秒、百炼 Qwen 关闭思考模式）
+> 版本：v2.9 · 2026-12-16（v2.0 为 12-15 功能基线；v2.1 补充 v1.2 分析闭环升级：关键词检索 / 时间筛选与周期对比 / 人工校准 / Excel 与粘贴导入；v2.2 补充 v1.3 B 端决策看板改造：L1–L5 五级视觉分层 / 洞察摘要 / 业务分级优先级列表 / 主题洞察抽屉 / CI 规范；v2.3 补充 v1.3.1 导入工作台重构：单屏拖放 + 识别摘要 + 操作条 / 待分析双状态 / 切页回顶 / 看板 L1 阅读顺序修正；v2.4 补充 v1.3.2：操作条改为「按需吸底」——默认随内容排布、仅内容超出一屏时吸底并避让 Streamlit Cloud 右下角「Manage app」浮钮；v2.5 补充 v1.3.3：示例数据状态条（身份徽章 + 导入动作 + 降级次级说明，LLM 模式也保留身份标注）与三场景示例统一 99 条；v2.6 补充 v1.3.4：四图确定性结论句 / 关键比例补分母 / 情感趋势整体基线虚线 / 报告首屏执行摘要 / 案例复盘页 docs/CASE_STUDY.md；v2.7 补充 v1.3.5：云端热进程缓存自愈清单补齐 `decision`，新增「清单覆盖根目录全部本地模块 + `_BUILD_TAG` 与 `config.BUILD_TAG` 一致」回归测试；v2.8 补充 v1.3.6：大模型抽取批次并发（默认 4）、默认每批 10 条、单次超时 120 秒、百炼 Qwen 关闭思考模式；v2.9 补充 v1.3.7：L1 洞察摘要异步生成（首屏先出规则版并由轮询片段自动替换为大模型版，不阻塞页面））
 > 定位：应届生求职 **AI 应用开发实习生** 的 GitHub 作品集项目（同时可作为数据分析岗位作品）
 > 交付形态：可运行 Streamlit 应用 + 预计算示例首屏 + README + 60–90 秒演示视频 + 在线体验链接
 > 开发方式：vibe coding（AI 辅助编程），5 天单人交付（后续 v1.1 交互升级、v1.2 分析闭环升级、v1.3 决策看板升级、v1.3.1 导入体验重构、v1.3.2 操作条按需吸底）
@@ -85,9 +85,9 @@ reviewlens/
 │  ├─ precompute_demo.py   # 生成 demo 预计算结果
 │  ├─ eval_report.py       # 生成 docs/eval_report.md
 │  └─ capture_assets.py    # Playwright + 本机 Edge 自动生成 24 张截图、预览 GIF、80.8 秒演示视频（仅素材生成用）
-├─ tests/                  # 104 个 pytest 用例（离线，含 18 个 AppTest + 11 个 ui.py 单测 + 8 个 decision 用例）
+├─ tests/                  # 107 个 pytest 用例（离线，含 18 个 AppTest + 11 个 ui.py 单测 + 11 个 decision 用例）
 ├─ docs/
-│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md ~ release_notes_v1.3.6.md
+│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md ~ release_notes_v1.3.7.md
 │  ├─ images/              # 24 张界面静帧（1440×900，含全页长图；17–21 为 v1.2 新增，22–24 为 v1.3 新增，05–07 与 21 已按 v1.3.1 / v1.3.2 导入工作台重拍）
 │  ├─ test_reviews_movie.csv # 95 条影视短评测试 CSV（覆盖关键词 / 时间范围 / 周期对比 / 校准）
 │  └─ video/               # reviewlens-demo.mp4（80.8s，中文字幕）、reviewlens-preview.gif、timings.json
@@ -190,6 +190,8 @@ reviewlens/
 **云端热进程缓存自愈补齐（v1.3.5）**：`app.py` 顶部 `_LOCAL_MODULES` 必须覆盖根目录全部本地模块（除入口 `app.py`），且 `_BUILD_TAG` 与 `config.BUILD_TAG` 同步；v1.3.4 新增 `decision.takeaway_*` 时清单遗漏 `decision`，导致 Streamlit Cloud 常驻热进程命中旧 `decision` 缓存报 `ImportError`。v1.3.5 补齐清单并由 `tests/test_content.py` 以 AST 断言防止再次遗漏。
 
 **大模型调用提速（v1.3.6）**：批量抽取改为批次并发（`config.llm_concurrency()` 默认 4，上限 8；`ThreadPoolExecutor` 并发调用，结果按原批次顺序合并；进度按完成批次刷新）；默认 `BATCH_SIZE` 20→10（单批输出更短、进度更细），`LLM_TIMEOUT` 60→120 秒（避免慢响应被超时重试放大）；`llm_client.LLMClient` 对阿里云百炼 Qwen 端点注入 `enable_thinking: false` 关闭思考模式（400 提及 enable_thinking 时自动去掉该参数回退），并为 `Usage` 计数加锁；三个参数均可通过环境变量或 `st.secrets` 覆盖。
+
+**洞察摘要异步生成（v1.3.7）**：`_get_insight_brief` 不再同步等待大模型。无 Key 时仍即时返回规则版；有 Key 时先返回规则版并标记 `_pending`，由 `insights.AsyncBriefRunner` 的后台线程调用 `generate_insight_brief`（同一 key 不重复启动、并发上限 4、完成结果保留 15 分钟、异常自动回退规则版并给出提示）；看板在 `sec_insight` 容器内挂载 `st.fragment(run_every=1.2)` 轮询任务结果，完成后写入会话缓存并 `st.rerun(scope="app")` 整页刷新为大模型版，轮询随 pending 标记消失而停止。筛选范围变化同样即时出规则版再后台升级。
 
 **右侧主题洞察抽屉**：点击主题排行条形 / 痛点条形 / 业务优先级项后，以固定浮层（Streamlit 无原生抽屉，`st.container(key="drawer_panel")` + `position: fixed; top:84px; right:18px; width:380px`，≤900px 变底部面板）展示该主题的情感分布条、核心观点、正 / 负面典型原声、建议动作；状态 `st.session_state["drawer_topic"]`，切换主题、清空筛选、复位筛选时同步收起；由 `decision.topic_drawer_detail` 生成数据、`ui.topic_drawer_html` 渲染。
 
@@ -368,7 +370,7 @@ reviewlens/
 - [x] v1.3.3 示例数据状态条（身份徽章 + 导入动作 + 降级次级说明，LLM 模式仍保留身份）+ 三场景示例统一 99 条（保留原行与 ID，追加池独立 seed，golden 60 条评测集继续对齐），PRD v2.5 与 README 同步，97 个 pytest 全绿
 - [x] v1.3.4 图表叙事与案例复盘：四图确定性结论句 / 优先级与 KPI 比例补分母 / 情感趋势整体基线虚线 / 报告首屏执行摘要 / `docs/CASE_STUDY.md`；PRD v2.6 与 README 同步，100 个 pytest 全绿
 - [x] v1.3.5 云端热更新缓存自愈修复：`_LOCAL_MODULES` 补齐 `decision`，新增本地模块清单与构建标记一致性回归测试；PRD v2.7 与 README 同步，101 个 pytest 全绿，线上复验通过
-- [x] v1.3.6 大模型调用提速：批次并发（默认 4）/ 默认每批 10 条 / 超时 120 秒 / Qwen 关闭思考模式；PRD v2.8 与 README 同步，104 个 pytest 全绿，线上复验通过
+- [x] v1.3.6 大模型调用提速：批次并发（默认 4）/ 默认每批 10 条 / 超时 120 秒 / Qwen 关闭思考模式；PRD v2.8 与 README 同步，104 个 pytest 全绿，线上复验通过\n- [x] v1.3.7 洞察摘要异步生成：规则版首屏立即展示，后台线程生成大模型版并由轮询片段自动替换；PRD v2.9 与 README 同步，107 个 pytest 全绿
 
 ---
 

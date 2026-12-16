@@ -204,3 +204,137 @@ def test_chart_takeaways_are_data_driven_and_cite_denominators():
     assert takeaway_themes([], []) == ""
     assert takeaway_pains([], base) == ""
     assert takeaway_trend({"available": False, "reason": "无时间字段"}) == "无时间字段"
+
+
+# ---------------------------------------------------------------------------
+# v1.3.7：洞察摘要异步生成，首屏不再被大模型调用阻塞
+# ---------------------------------------------------------------------------
+def test_async_brief_runner_offloads_and_caps_concurrency():
+    import threading
+    import time
+
+    from insights import AsyncBriefRunner
+
+    runner = AsyncBriefRunner(max_running=1, ttl=60)
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def work():
+        entered.set()
+        gate.wait(3.0)
+        return {"source": "llm", "bullets": []}
+
+    t0 = time.perf_counter()
+    assert runner.start("k1", work) is True
+    assert time.perf_counter() - t0 < 0.2  # start 立即返回，不等后台任务
+    assert runner.poll("k1")[0] == "running"
+    assert runner.start("k1", work) is False  # 同 key 不重复启动
+    assert runner.start("k2", work) is False  # 并发已满不排队
+    assert entered.wait(1.0)
+    gate.set()
+    status, value, err = "running", None, ""
+    deadline = time.time() + 2.0
+    while time.time() < deadline:
+        status, value, err = runner.poll("k1")
+        if status == "done":
+            break
+        time.sleep(0.02)
+    assert status == "done" and value and value["source"] == "llm" and err == ""
+
+    # 后台任务抛异常 → 记录为错误结果，不向外抛
+    runner2 = AsyncBriefRunner(max_running=2, ttl=60)
+
+    def boom():
+        raise RuntimeError("boom")
+
+    assert runner2.start("bad", boom) is True
+    status, value, err = "running", None, ""
+    deadline = time.time() + 2.0
+    while time.time() < deadline:
+        status, value, err = runner2.poll("bad")
+        if status == "done":
+            break
+        time.sleep(0.02)
+    assert status == "done" and value is None and "boom" in err
+    assert runner2.poll("missing") == ("missing", None, "")
+
+
+def test_insight_brief_html_pending_marker():
+    import ui
+
+    brief = {
+        "scope": "全部评论",
+        "source": "rule",
+        "model": "rule-template",
+        "warning": "",
+        "_pending": True,
+        "alert": None,
+        "bullets": [{"tag": "口碑现状", "tone": "info", "title": "整体口碑承压", "text": "说明"}],
+    }
+    html = ui.insight_brief_html(brief)
+    assert "规则引擎 · 大模型解读生成中" in html
+    assert "rl-insight-scope-pending" in html
+    assert "自动替换" in html
+    # 完成态不再出现生成中标记
+    done = ui.insight_brief_html({**brief, "_pending": False, "source": "llm"})
+    assert "大模型生成" in done and "生成中" not in done
+
+
+def test_app_insight_brief_first_paint_is_not_blocked(monkeypatch):
+    import threading
+    import time
+    from pathlib import Path
+
+    import streamlit as st
+
+    import insights
+
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def slow_brief(analysis, payload, client=None, *, comparison=None, scope_label="全部评论"):
+        entered.set()
+        gate.wait(10.0)
+        return {
+            "scope": scope_label,
+            "source": "llm",
+            "model": "fake-model",
+            "warning": "",
+            "alert": None,
+            "bullets": [
+                {"tag": "测试", "tone": "info", "title": "大模型洞察已返回", "text": "来自后台线程的摘要。"}
+            ],
+        }
+
+    monkeypatch.setattr(insights, "generate_insight_brief", slow_brief)
+    monkeypatch.setenv("LLM_API_KEY", "sk-test-fake")
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.deepseek.com/v1")
+    monkeypatch.setenv("LLM_MODEL", "fake-model")
+    st.cache_resource.clear()
+
+    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    at = AppTest.from_file(str(app_path), default_timeout=30).run()
+    assert len(at.exception) == 0
+    assert entered.wait(2.0)  # 后台任务已启动
+
+    def _brief_html() -> str:
+        return " ".join(
+            m.value for m in at.markdown if "rl-insight" in m.value and "智能舆情洞察摘要" in m.value
+        )
+
+    md = _brief_html()
+    # 首屏先给规则版 + 生成中标记，不等慢速大模型返回
+    assert "规则引擎 · 大模型解读生成中" in md
+    assert "大模型洞察已返回" not in md
+
+    gate.set()
+    text = md
+    for _ in range(40):
+        time.sleep(0.1)
+        at.run()
+        text = _brief_html()
+        if "大模型洞察已返回" in text:
+            break
+    assert len(at.exception) == 0
+    assert "大模型洞察已返回" in text and "大模型生成" in text
+    assert "生成中" not in text

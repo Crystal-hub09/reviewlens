@@ -31,7 +31,7 @@ from plotly.subplots import make_subplots
 # 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
 # 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
 # ---------------------------------------------------------------------------
-_BUILD_TAG = "1.3.6"
+_BUILD_TAG = "1.3.7"
 _LOCAL_MODULES = (
     "analytics",
     "calibration",
@@ -124,6 +124,7 @@ from export import (
 from insights import (
     CN_TO_STATUS,
     STATUS_CN,
+    AsyncBriefRunner,
     generate_action_text,
     generate_insight_brief,
     generate_theme_summaries,
@@ -478,6 +479,12 @@ def _current_compare(payload: dict | None, mode: str) -> dict | None:
     return compare_periods(payload, ranges[0], ranges[1], mode)
 
 
+@st.cache_resource
+def _brief_runner() -> AsyncBriefRunner:
+    """跨 rerun / 会话共享的后台洞察摘要任务表（大模型生成不阻塞页面首屏）。"""
+    return AsyncBriefRunner()
+
+
 def _get_insight_brief(
     analysis: dict,
     payload: dict,
@@ -486,7 +493,10 @@ def _get_insight_brief(
     scope_label: str,
     cache_sig: str,
 ) -> dict:
-    """L1 顶部洞察摘要：有 Key 用大模型（结构+数字核验），无 Key 用规则版；按筛选范围缓存到会话。"""
+    """L1 顶部洞察摘要：规则版立即返回；有 Key 时后台线程生成大模型版，完成后自动替换。
+
+    返回 dict 中若带 `_pending=True`，表示大模型版正在后台生成，前端需挂轮询片段自动替换。
+    """
     key = (
         f"{analysis['meta'].get('run_id')}:{analysis['meta'].get('scenario')}:"
         f"{analysis['kpis'].get('n_valid')}:{scope_label}:{cache_sig}:"
@@ -495,20 +505,67 @@ def _get_insight_brief(
     cache = st.session_state.get("_insight_brief_cache")
     if isinstance(cache, dict) and cache.get("key") == key:
         return cache["value"]
-    if get_llm_config().get("configured"):
-        value = generate_insight_brief(
-            analysis, payload, _llm_client_or_none(), comparison=comparison, scope_label=scope_label
+
+    scenario_key = str(analysis["meta"].get("scenario", "movie"))
+    rule_value = build_rule_insight_brief(
+        analysis, payload, scenario_key, comparison=comparison, scope_label=scope_label
+    )
+    cfg = get_llm_config()
+    if not cfg.get("configured"):
+        value = {**rule_value, "source": "rule", "model": "rule-template", "warning": ""}
+        st.session_state["_insight_brief_cache"] = {"key": key, "value": value}
+        return value
+
+    runner = _brief_runner()
+    status, done_value, error = runner.poll(key)
+    if status == "done":
+        if isinstance(done_value, dict):
+            value = done_value
+        else:
+            reason = (error or "后台任务未返回结果")[:80]
+            value = {
+                **rule_value,
+                "source": "rule_fallback",
+                "model": "rule-template",
+                "warning": f"大模型摘要生成失败（{reason}），已回退为规则洞察。",
+            }
+        st.session_state["_insight_brief_cache"] = {"key": key, "value": value}
+        return value
+    if status == "missing":
+        llm_client = _llm_client_or_none()
+        if llm_client is None:
+            value = {**rule_value, "source": "rule", "model": "rule-template", "warning": ""}
+            st.session_state["_insight_brief_cache"] = {"key": key, "value": value}
+            return value
+        started = runner.start(
+            key,
+            lambda: generate_insight_brief(
+                analysis, payload, llm_client, comparison=comparison, scope_label=scope_label
+            ),
         )
-    else:
-        value = build_rule_insight_brief(
-            analysis,
-            payload,
-            str(analysis["meta"].get("scenario", "movie")),
-            comparison=comparison,
-            scope_label=scope_label,
-        )
-    st.session_state["_insight_brief_cache"] = {"key": key, "value": value}
-    return value
+        if not started:
+            # 并发已满且未能入队：本次先展示规则版（不标记 pending，避免轮询空转）
+            return {**rule_value, "source": "rule", "model": "rule-template", "warning": ""}
+    return {**rule_value, "source": "rule", "model": "rule-template", "warning": "", "_pending": True}
+
+
+@st.fragment(run_every=1.2)
+def _insight_brief_pending_fragment(
+    analysis: dict,
+    payload: dict,
+    *,
+    comparison: dict | None,
+    scope_label: str,
+    cache_sig: str,
+) -> None:
+    """大模型洞察摘要生成期间：先展示规则版并每 1.2 秒轮询，完成后整页刷新替换。"""
+    brief = _get_insight_brief(
+        analysis, payload, comparison=comparison, scope_label=scope_label, cache_sig=cache_sig
+    )
+    if brief.get("_pending"):
+        st.markdown(ui.insight_brief_html(brief), unsafe_allow_html=True)
+        return
+    st.rerun(scope="app")
 
 
 def _build_report(analysis: dict | None, payload: dict | None) -> str:
@@ -663,7 +720,18 @@ def render_header(analysis: dict | None, payload: dict | None) -> None:
     with col_mode:
         if analysis is not None:
             meta = analysis["meta"]
-            mode_text = f"大模型：{meta.get('model', '-')}" if meta.get("mode") == "llm" else "规则降级（无 Key）"
+            if meta.get("mode") == "llm":
+                mode_text = f"大模型：{meta.get('model', '-')}"
+            elif meta.get("fallback_from") == "llm":
+                mode_text = "规则兜底（大模型调用失败）"
+            elif (
+                st.session_state.get("result_source") == "demo_precomputed"
+                and llm["configured"]
+            ):
+                # 已配置 Key 时示例仍展示预计算规则结果，避免误标成「无 Key」
+                mode_text = "示例预计算（规则结果）"
+            else:
+                mode_text = "规则降级（无 Key）"
         elif llm["configured"]:
             mode_text = f"待分析 · LLM：{llm['model']}"
         else:
@@ -1164,16 +1232,26 @@ def render_dashboard() -> None:
     scope_note = "范围：" + (" · ".join(scope_bits) if scope_bits else "全部评论")
     brief_scope = "全部评论" if not scope_bits else "当前筛选：" + " · ".join(scope_bits)
     cmp_for_brief = _current_compare(scope_payload, mode)
+    brief_sig = f"{senti_label}:{date_str}:{kw}:{mode}:{top_n}"
     brief = _get_insight_brief(
         scoped,
         scope_payload,
         comparison=cmp_for_brief,
         scope_label=brief_scope,
-        cache_sig=f"{senti_label}:{date_str}:{kw}:{mode}:{top_n}",
+        cache_sig=brief_sig,
     )
     if n_hit > 0:
         with st.container(key="sec_insight"):
-            st.markdown(ui.insight_brief_html(brief), unsafe_allow_html=True)
+            if brief.get("_pending"):
+                _insight_brief_pending_fragment(
+                    scoped,
+                    scope_payload,
+                    comparison=cmp_for_brief,
+                    scope_label=brief_scope,
+                    cache_sig=brief_sig,
+                )
+            else:
+                st.markdown(ui.insight_brief_html(brief), unsafe_allow_html=True)
 
     # ---- 全局筛选条（情感 / 主题 / 关键词 / 时间）+ 命中状态 + 导出 ----
     with st.container(key="dash_filter_card", border=True):
