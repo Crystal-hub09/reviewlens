@@ -17,6 +17,7 @@ from analytics import (
     format_seconds,
     load_demo_result,
     match_keyword,
+    overall_negative_rate,
     payload_date_bounds,
 )
 from cleaning import clean_reviews, load_demo_reviews
@@ -477,3 +478,9 @@ def test_app_date_range_filter_and_period_compare():
     md = " ".join(m.value for m in at.markdown)
     assert "命中 <b>99</b> / 99 条" in md
     assert not [b for b in at.button if b.key == "chip_remove_date"]
+
+
+def test_overall_negative_rate_reads_three_and_two_class():
+    assert overall_negative_rate(_movie_analysis("three")["sentiment"]) == 27.3
+    assert overall_negative_rate(_movie_analysis("two")["sentiment"]) == 27.3
+    assert overall_negative_rate({"labels": [], "pcts": []}) == 0.0

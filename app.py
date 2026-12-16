@@ -31,7 +31,7 @@ from plotly.subplots import make_subplots
 # 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
 # 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
 # ---------------------------------------------------------------------------
-_BUILD_TAG = "1.3.3"
+_BUILD_TAG = "1.3.4"
 _LOCAL_MODULES = (
     "analytics",
     "calibration",
@@ -69,12 +69,17 @@ from analytics import (
     load_demo_result,
     norm_sentiment_mode,
     normalize_date_range,
+    overall_negative_rate,
     payload_date_bounds,
 )
 from calibration import apply_calibrations, calibration_jsonl, calibration_samples
 from decision import (
     build_rule_insight_brief,
     prioritize_pains,
+    takeaway_pains,
+    takeaway_sentiment,
+    takeaway_themes,
+    takeaway_trend,
     topic_drawer_detail,
 )
 from cleaning import (
@@ -780,8 +785,11 @@ def _chart_themes(themes_top: list[dict], n_valid: int, selected_topic: str | No
     return _base_layout(fig, height=330)
 
 
-def _chart_trend(trend: dict) -> go.Figure:
-    """双轴趋势：条数用实线；当日负面率用虚线 + 半透明面积；7 日均线用点线；异常日菱形标记。"""
+def _chart_trend(trend: dict, baseline_rate: float | None = None) -> go.Figure:
+    """双轴趋势：条数用实线；当日负面率用虚线 + 半透明面积；7 日均线用点线；异常日菱形标记。
+
+    baseline_rate 给定时在右侧负面率轴画一条整体基线虚线，便于判断某日是否越线。
+    """
     days = trend["days"]
     dates = [d["date"] for d in days]
     pos = [d["positive"] for d in days]
@@ -862,6 +870,29 @@ def _chart_trend(trend: dict) -> go.Figure:
     fig.update_yaxes(title_text="条数", secondary_y=False, rangemode="tozero", gridcolor="rgba(128,128,128,0.12)")
     fig.update_yaxes(title_text="负面率 %", secondary_y=True, rangemode="tozero", showgrid=False)
     fig.update_xaxes(title=None, tickangle=-30)
+    if baseline_rate is not None:
+        fig.add_shape(
+            type="line",
+            xref="x domain",
+            x0=0,
+            x1=1,
+            yref="y2",
+            y0=baseline_rate,
+            y1=baseline_rate,
+            line=dict(color="#64748B", width=1.3, dash="dot"),
+        )
+        fig.add_annotation(
+            xref="x domain",
+            x=0.01,
+            yref="y2",
+            y=baseline_rate,
+            yanchor="bottom",
+            xanchor="left",
+            text=f"整体基线 {baseline_rate}%",
+            showarrow=False,
+            font=dict(size=11, color="#64748B"),
+            bgcolor="rgba(255,255,255,0.72)",
+        )
     return _base_layout(fig, height=340)
 
 
@@ -1280,7 +1311,11 @@ def render_dashboard() -> None:
             "value": f"{k['good_rate']}%",
             "label_value": f"{k['good_rate']}%",
             "delta_html": delta_html,
-            "sub": "好评 = 正向 + 中性" if k["mode"] == "two" else "正向 / 有效评论数",
+            "sub": (
+                f"好评 = 正向 + 中性（{k['good_count']}/{k['n_valid']}）"
+                if k["mode"] == "two"
+                else f"正向 / 有效评论数（{k['good_count']}/{k['n_valid']}）"
+            ),
             "target": "sec_sentiment",
         },
         {
@@ -1296,7 +1331,11 @@ def render_dashboard() -> None:
             "value": tp["topic"] if tp else "—",
             "value_class": "topic",
             "label_value": tp["topic"] if tp else "暂无",
-            "sub": (f"负面 {tp['negative']} 条 · 负面提及率 {tp['neg_rate']}%" if tp else "未识别到负面痛点"),
+            "sub": (
+                f"负面 {tp['negative']} 条 · 负面提及率 {tp['neg_rate']}%（{tp['negative']}/{tp['mentions']}）"
+                if tp
+                else "未识别到负面痛点"
+            ),
             "target": "sec_pains",
         },
     ]
@@ -1348,12 +1387,21 @@ def render_dashboard() -> None:
     pie_caption = f"点击色块图例筛选（再点取消）· {'当前筛选口径' if pie_scoped else '全量口径'} · 悬停看条数 / 占比"
     trend_view = scoped["trend"] if pie_scoped else trend
     trend_scope_caption = "当前筛选口径" if pie_scoped else "全量口径"
+    # 图表结论句：确定性拼装（不依赖 LLM），数字全部来自当前口径；
+    # 整体负面率作为基线，用于趋势虚线、痛点条与优先级列表的对照。
+    base_neg_rate = overall_negative_rate(scoped["sentiment"])
+    trend_baseline = overall_negative_rate(scoped["sentiment"] if pie_scoped else analysis["sentiment"])
+    take_sentiment = takeaway_sentiment(pie_sent)
+    take_themes = takeaway_themes(scoped["themes_top"], pri_pains)
+    take_trend = takeaway_trend(trend_view, trend_baseline)
+    take_pains = takeaway_pains(pri_pains, base_neg_rate)
     with st.container(key="chart_row_top"):
         r1c1, r1c2 = st.columns(2)
         with r1c1:
             with st.container(key="sec_sentiment", border=True):
                 st.markdown("##### 情感占比")
                 st.caption(pie_caption)
+                st.markdown(ui.chart_takeaway_html(take_sentiment), unsafe_allow_html=True)
                 active_pie = senti_label if senti_active and senti_label in pie_sent["labels"] else None
                 st.plotly_chart(
                     _chart_sentiment(pie_sent, active_pie),
@@ -1380,6 +1428,7 @@ def render_dashboard() -> None:
             with st.container(key="sec_themes", border=True):
                 st.markdown(f"##### 主题提及量排行（TOP {analysis['params']['top_n']}）")
                 st.caption(f"{scope_note} · 悬停看提及 / 占比 / 负面 · 点击条形筛选")
+                st.markdown(ui.chart_takeaway_html(take_themes), unsafe_allow_html=True)
                 if scoped["themes_top"]:
                     themes_ev = st.plotly_chart(
                         _chart_themes(
@@ -1410,9 +1459,10 @@ def render_dashboard() -> None:
             with st.container(key="sec_trend", border=True):
                 st.markdown("##### 情感趋势（按日）")
                 st.caption(f"{trend_scope_caption} · 实线 = 条数，虚线 + 面积 = 负面率 · 点击图例显隐")
+                st.markdown(ui.chart_takeaway_html(take_trend), unsafe_allow_html=True)
                 if trend_view["available"]:
                     st.plotly_chart(
-                        _chart_trend(trend_view),
+                        _chart_trend(trend_view, baseline_rate=trend_baseline),
                         width="stretch",
                         config={"displayModeBar": False},
                         key="dash_trend_chart",
@@ -1422,7 +1472,10 @@ def render_dashboard() -> None:
         with r2c2:
             with st.container(key="sec_pains", border=True):
                 st.markdown("##### 负面痛点排行 <span class='rl-sub'>按业务优先级：阻断 &gt; 体验 &gt; 建议</span>", unsafe_allow_html=True)
-                st.caption(f"{scope_note} · 悬停看分级 / 负面 / 提及 / 负面率 · 点击条形筛选并打开右侧洞察")
+                st.caption(
+                    f"{scope_note} · 基线 = 整体负面率 {base_neg_rate}% · 悬停看分级 / 负面 / 提及 / 负面率 · 点击条形筛选并打开右侧洞察"
+                )
+                st.markdown(ui.chart_takeaway_html(take_pains), unsafe_allow_html=True)
                 if pri_pains:
                     pains_ev = st.plotly_chart(
                         _chart_pains(
@@ -1480,7 +1533,14 @@ def render_dashboard() -> None:
     with st.container(key="sec_priority", border=True):
         st.markdown("##### 负面痛点业务优先级 <span class='rl-sub'>阻断型 &gt; 体验型 &gt; 建议型 · 同级按优先级分排序</span>", unsafe_allow_html=True)
         st.caption("展示负面痛点分级、典型用户原声与建议动作；点击上方痛点条形或主题排行条形，可打开右侧主题洞察抽屉。")
-        st.markdown(ui.priority_list_html(pri_pains[:6], selected_topic=topic_label if topic_active else None), unsafe_allow_html=True)
+        st.markdown(
+            ui.priority_list_html(
+                pri_pains[:6],
+                selected_topic=topic_label if topic_active else None,
+                baseline_rate=base_neg_rate,
+            ),
+            unsafe_allow_html=True,
+        )
 
     # ---- L4 高频观点摘要表（纯前端排序 / 行内展开 / 拖拽列宽） ----
     summaries = st.session_state.get("theme_summaries") or {}

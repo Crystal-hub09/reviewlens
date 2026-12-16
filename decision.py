@@ -312,3 +312,75 @@ def topic_drawer_detail(
         "positive_quotes": _quotes(payload, topic, "positive", limit),
         "negative_quotes": _quotes(payload, topic, "negative", limit),
     }
+
+
+# ---------------------------------------------------------------------------
+# 图表结论句：每张图配一句确定性的「数据事实 + 业务含义」，不依赖 LLM
+# ---------------------------------------------------------------------------
+def takeaway_sentiment(sentiment: dict) -> str:
+    """情感分布图结论句：三类构成带分母 + 一句口径含义。"""
+    labels = [str(x) for x in (sentiment.get("labels") or [])]
+    counts = list(sentiment.get("counts") or [])
+    pcts = list(sentiment.get("pcts") or [])
+    if not labels or not counts:
+        return ""
+    parts = " · ".join(f"{lab} {pct}%（{cnt} 条）" for lab, cnt, pct in zip(labels, counts, pcts))
+    if len(labels) >= 3:
+        return f"{parts}：中性评论单列，不并入好评，避免好评率虚高"
+    return f"{parts}：二分类口径（好评 / 差评）"
+
+
+def takeaway_themes(themes_top: list[dict], pains: list[dict] | None = None) -> str:
+    """主题提及排行图结论句：TOP 主题与负面痛点是否同源。"""
+    if not themes_top:
+        return ""
+    top = themes_top[0]
+    text = f"提及最多：{top['topic']}（{int(top['mentions'])} 条）"
+    if len(themes_top) > 1:
+        second = themes_top[1]
+        text += f"，其次 {second['topic']}（{int(second['mentions'])} 条）"
+    if pains:
+        pain_topic = str(pains[0].get("topic", ""))
+        if pain_topic == str(top["topic"]):
+            text += f"；高频不等于好评——负面痛点第一也是{pain_topic}"
+        else:
+            text += f"；高频不等于好评——负面痛点第一是{pain_topic}"
+    return text
+
+
+def takeaway_trend(trend: dict, baseline_rate: float | None = None) -> str:
+    """情感趋势图结论句：异常日 / 未检测到显著异常 + 整体基线说明。"""
+    if not trend.get("available"):
+        return str(trend.get("reason", "") or "趋势图不可用")
+    anomalies = list(trend.get("anomalies", []) or [])
+    if anomalies:
+        a = max(anomalies, key=lambda x: (float(x.get("z", 0) or 0), float(x.get("rise_pp", 0) or 0)))
+        text = (
+            f"{len(anomalies)} 个异常日，最高 {a.get('date', '')}：负面率 {a.get('neg_rate', 0)}%"
+            f"（基线 {a.get('baseline', 0)}%，+{a.get('rise_pp', 0)}pp，n={a.get('total', 0)}）"
+        )
+    else:
+        text = str(trend.get("anomaly_note", "") or "未检测到显著异常")
+    if baseline_rate is not None:
+        text += f"；虚线 = 整体负面率 {baseline_rate}%"
+    return text
+
+
+def takeaway_pains(pains: list[dict], baseline_rate: float | None = None) -> str:
+    """负面痛点图结论句：业务优先级第一 + 分母 + 与整体基线对比。"""
+    if not pains:
+        return ""
+    top = pains[0]
+    text = (
+        f"业务优先级第一：{top['topic']}（{top.get('tier', '体验型')}）· 负面 {int(top['negative'])} 条 · "
+        f"负面提及率 {top['neg_rate']}%（{int(top['negative'])}/{int(top['mentions'])}）· 优先级分 {int(top['priority_score'])}"
+    )
+    if baseline_rate is not None:
+        delta = round(float(top["neg_rate"]) - float(baseline_rate), 1)
+        if delta > 0:
+            text += f" · 高于整体基线 {baseline_rate}%（+{delta}pp）"
+        elif delta < 0:
+            text += f" · 低于整体基线 {baseline_rate}%（{delta}pp）"
+        else:
+            text += f" · 等于整体基线 {baseline_rate}%"
+    return text

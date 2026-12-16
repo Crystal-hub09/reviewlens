@@ -340,6 +340,18 @@ tr.rl-detail-row[hidden] { display: none; }
 .st-key-drill_tabs [role="tab"] p { font-size: 13px; font-weight: 500; white-space: nowrap; }
 .st-key-drill_tabs [role="tab"][aria-selected="true"] p { font-weight: 700; color: var(--rl-primary-ink); }
 
+/* ---------- 图表结论句（数据驱动，无 LLM 也出） ---------- */
+.rl-takeaway {
+  display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.6;
+  color: #334155; background: #F8FAFC; border-left: 3px solid var(--rl-primary);
+  border-radius: 6px; padding: 7px 10px; margin: 2px 0 4px;
+}
+.rl-takeaway-tag {
+  flex: none; font-size: 11px; font-weight: 700; color: #1D4ED8; background: #DBEAFE;
+  border-radius: 999px; padding: 1px 8px; margin-top: 1px; white-space: nowrap;
+}
+.rl-takeaway-text { min-width: 0; }
+
 /* ---------- L1 智能舆情洞察摘要 ---------- */
 .rl-insight {
   background: linear-gradient(135deg, #F4F8FF 0%, #F8FBFF 58%, #FFFFFF 100%);
@@ -391,6 +403,8 @@ tr.rl-detail-row[hidden] { display: none; }
 .rl-tier.sug { background: #E0EAFF; color: #1D4ED8; }
 .rl-pri-topic { font-size: 13px; font-weight: 700; color: #111827; }
 .rl-pri-meta { font-size: 11.5px; color: #64748B; }
+.rl-pri-above { color: #B91C1C; font-weight: 700; }
+.rl-pri-below { color: #15803D; font-weight: 600; }
 .rl-pri-quote { font-size: 12.5px; color: #475569; line-height: 1.55; background: #F8FAFC; border-radius: 6px; padding: 5px 8px; }
 .rl-pri-action { font-size: 12px; color: #64748B; line-height: 1.55; }
 .rl-pri-action b { color: #334155; }
@@ -1013,8 +1027,24 @@ def insight_brief_html(brief: dict) -> str:
     )
 
 
-def priority_list_html(items: list[dict], selected_topic: str | None = None) -> str:
-    """L3 负面痛点业务优先级列表：阻断型 > 体验型 > 建议型，附原声与建议动作。"""
+def chart_takeaway_html(text: str) -> str:
+    """图表结论句：贴在图表上方的一行「结论」，数据驱动、可扫描。"""
+    value = str(text or "").strip()
+    if not value:
+        return ""
+    return (
+        '<div class="rl-takeaway"><span class="rl-takeaway-tag">结论</span>'
+        f'<span class="rl-takeaway-text">{esc(value)}</span></div>'
+    )
+
+
+def priority_list_html(
+    items: list[dict], selected_topic: str | None = None, baseline_rate: float | None = None
+) -> str:
+    """L3 负面痛点业务优先级列表：阻断型 > 体验型 > 建议型，附原声与建议动作。
+
+    指标带分母（负面 / 提及）并与整体负面率基线对比，避免小样本比例被过度解读。
+    """
     if not items:
         return empty_state_html("当前筛选下暂无负面痛点", "调整情感或时间筛选后查看")
     tier_cls = {"阻断型": "block", "体验型": "exp", "建议型": "sug"}
@@ -1032,13 +1062,26 @@ def priority_list_html(items: list[dict], selected_topic: str | None = None) -> 
                 f"『{esc(str(q0.get('quote', ''))[:46])}』"
                 f"<span class='rl-sub'>{esc(str(q0.get('comment_id', '')))}</span></div>"
             )
+        negative = int(item.get("negative", 0))
+        mentions = int(item.get("mentions", 0))
+        neg_rate = float(item.get("neg_rate", 0))
+        meta = (
+            f"负面 {negative} 条 · 负面提及率 {item.get('neg_rate', 0)}%（{negative}/{mentions}）"
+            f" · 优先级分 {int(item.get('priority_score', 0))}"
+        )
+        if baseline_rate is not None:
+            delta = round(neg_rate - float(baseline_rate), 1)
+            if delta > 0:
+                meta += f' · <span class="rl-pri-above">高于基线 +{delta}pp</span>'
+            elif delta < 0:
+                meta += f' · <span class="rl-pri-below">低于基线 {delta}pp</span>'
         rows.append(
             f'<div class="{cls}" data-pri-topic="{esc(topic)}" data-tier="{esc(tier)}">'
             f'<div class="rl-pri-rank">{i:02d}</div><div class="rl-pri-body">'
             '<div class="rl-pri-head">'
             f'<span class="rl-tier {tier_cls.get(tier, "exp")}">{esc(tier)}</span>'
             f'<span class="rl-pri-topic">{esc(topic)}</span>'
-            f'<span class="rl-pri-meta">负面 {int(item.get("negative", 0))} 条 · 负面提及率 {item.get("neg_rate", 0)}% · 优先级分 {int(item.get("priority_score", 0))}</span>'
+            f'<span class="rl-pri-meta">{meta}</span>'
             "</div>"
             f"{quote_html}"
             f'<div class="rl-pri-action"><b>建议动作：</b>{esc(item.get("action", ""))}</div>'
@@ -1069,7 +1112,7 @@ def topic_drawer_html(detail: dict, keywords: list[str] | None = None) -> str:
     return (
         '<div class="rl-drawer-head"><div>'
         f'<div class="rl-drawer-title">{esc(topic)} <span class="rl-tier {tier_cls}">{esc(tier)}</span></div>'
-        f'<div class="rl-drawer-sub">{esc(detail.get("group", ""))} · 优先级分 {int(detail.get("priority_score", 0))} · 负面提及率 {detail.get("neg_rate", 0)}%</div>'
+        f'<div class="rl-drawer-sub">{esc(detail.get("group", ""))} · 优先级分 {int(detail.get("priority_score", 0))} · 负面提及率 {detail.get("neg_rate", 0)}%（{neg}/{mentions}）</div>'
         "</div></div>"
         '<div class="rl-drawer-stats">'
         f'<div class="rl-drawer-stat"><span>正向</span><b>{pos} 条</b></div>'

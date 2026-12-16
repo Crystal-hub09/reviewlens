@@ -6,11 +6,15 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
-from analytics import analyze, compare_periods, default_compare_ranges, load_demo_result
+from analytics import analyze, compare_periods, default_compare_ranges, load_demo_result, overall_negative_rate
 from decision import (
     build_rule_insight_brief,
     classify_business_tier,
     prioritize_pains,
+    takeaway_pains,
+    takeaway_sentiment,
+    takeaway_themes,
+    takeaway_trend,
     topic_drawer_detail,
 )
 from insights import generate_insight_brief
@@ -174,3 +178,29 @@ def test_app_insight_scope_follows_filters():
     assert len(at.exception) == 0
     md = " ".join(m.value for m in at.markdown)
     assert "当前筛选：负向 · 关键词「节奏」" in md
+
+
+def test_chart_takeaways_are_data_driven_and_cite_denominators():
+    payload, analysis = _movie()
+    pri = prioritize_pains(analysis, payload, "movie", limit=6)
+    base = overall_negative_rate(analysis["sentiment"])
+    assert base == 27.3
+
+    s = takeaway_sentiment(analysis["sentiment"])
+    assert "44.4%（44 条）" in s and "中性评论单列" in s
+    assert "27.3%（27 条）" in s
+
+    t = takeaway_themes(analysis["themes_top"], pri)
+    assert "故事逻辑（18 条）" in t and "负面痛点第一也是故事逻辑" in t
+
+    p = takeaway_pains(pri, base)
+    assert "故事逻辑" in p and "50.0%（9/18）" in p and "高于整体基线 27.3%" in p
+
+    tr = takeaway_trend(analysis["trend"], base)
+    assert "异常日" in tr and "整体负面率 27.3%" in tr
+
+    # 空数据不崩溃
+    assert takeaway_sentiment({}) == ""
+    assert takeaway_themes([], []) == ""
+    assert takeaway_pains([], base) == ""
+    assert takeaway_trend({"available": False, "reason": "无时间字段"}) == "无时间字段"

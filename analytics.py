@@ -92,6 +92,18 @@ def _is_good(sentiment: str, mode: str) -> bool:
     return sentiment == "positive"
 
 
+def overall_negative_rate(sentiment: dict) -> float:
+    """整体负面占比（%）：从 sentiment 分布取「负向」（三分类）或「差评」（二分类）。"""
+    labels = [str(x) for x in (sentiment.get("labels") or [])]
+    pcts = list(sentiment.get("pcts") or [])
+    for label in ("负向", "差评"):
+        if label in labels:
+            idx = labels.index(label)
+            if idx < len(pcts):
+                return round(float(pcts[idx]), 1)
+    return 0.0
+
+
 def _priority_score(mentions: int, negative: int, max_urgency: str | None) -> int:
     weight = URGENCY_WEIGHT.get(max_urgency or "low", 0) if negative > 0 else 0
     neg_rate = negative / mentions if mentions else 0.0

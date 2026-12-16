@@ -177,3 +177,25 @@ def test_period_compare_html_renders_verdict_metrics_and_empty_state():
     assert "负面增加" in html and "故事逻辑" in html and "化妆造型" in html
     empty = ui.period_compare_html({"available": False, "reason": "所选区间内没有评论数据"})
     assert "rl-empty" in empty and "所选区间内没有评论数据" in empty
+
+
+def test_chart_takeaway_html_escapes_and_priority_list_has_denominators():
+    html = ui.chart_takeaway_html("负面 <script> 50%")
+    assert "rl-takeaway" in html and "&lt;script&gt;" in html and "<script>" not in html
+    assert ui.chart_takeaway_html("") == ""
+
+    items = [
+        {
+            "topic": "故事逻辑",
+            "tier": "阻断型",
+            "mentions": 18,
+            "negative": 9,
+            "neg_rate": 50.0,
+            "priority_score": 96,
+            "quotes": [],
+            "action": "复盘该主题的高频差评原句",
+        }
+    ]
+    out = ui.priority_list_html(items, baseline_rate=27.3)
+    assert "负面提及率 50.0%（9/18）" in out
+    assert "高于基线 +22.7pp" in out

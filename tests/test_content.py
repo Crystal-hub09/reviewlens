@@ -270,6 +270,7 @@ def test_markdown_report_contains_all_sections_and_appendix():
     )
     for needle in (
         "# 影视短评 · 口碑洞察报告",
+        "## 执行摘要",
         "## 一、核心结论",
         "## 二、情感分布",
         "## 三、高频主题排行",
@@ -285,6 +286,8 @@ def test_markdown_report_contains_all_sections_and_appendix():
         "合成",
     ):
         assert needle in md, f"报告缺少：{needle}"
+    assert md.index("## 执行摘要") < md.index("## 一、核心结论")  # 执行摘要位于报告首屏
+    assert "首要行动" in md and "（44/99" in md  # 执行摘要含分母与行动
     assert f"{ev['sentiment_agreement']}%" in md
     # 报告中的数字必须来自统计（没有明显异常大数）
     big = [int(n) for n in re.findall(r"\b(\d{4,})\b", md)]

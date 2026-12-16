@@ -13,9 +13,62 @@ import pandas as pd
 
 from analytics import format_seconds
 from config import PROMPT_VERSION, load_scenario_config
+from decision import prioritize_pains
 
 SENT_CN = {"positive": "正向", "neutral": "中性", "negative": "负向"}
 SOURCE_CN = {"demo": "内置示例数据（合成，仅用于演示）", "upload": "用户上传数据"}
+
+
+def _executive_summary(analysis: dict, payload: dict, scenario_name: str) -> list[str]:
+    """报告首屏「执行摘要」：3 段说清样本口径、结构发现、首要行动（数字全部来自确定性统计）。"""
+    k = analysis["kpis"]
+    senti = analysis["sentiment"]
+    meta = payload.get("meta", {}) or {}
+    scenario_key = str(meta.get("scenario", "movie"))
+
+    labels = [str(x) for x in (senti.get("labels") or [])]
+    counts = list(senti.get("counts") or [])
+    pcts = list(senti.get("pcts") or [])
+    senti_text = "、".join(f"{lab} {pct}%（{cnt} 条）" for lab, cnt, pct in zip(labels, counts, pcts))
+    neg_idx = labels.index("负向") if "负向" in labels else (labels.index("差评") if "差评" in labels else None)
+    neg_pct = pcts[neg_idx] if neg_idx is not None and neg_idx < len(pcts) else 0
+    neg_cnt = counts[neg_idx] if neg_idx is not None and neg_idx < len(counts) else 0
+    rate_note = "二分类：好评 = 正向 + 中性" if k.get("mode") == "two" else "三分类：正向 / 有效评论数"
+
+    lines: list[str] = ["## 执行摘要", ""]
+    lines.append(
+        f"本次对 **{scenario_name}** 的 **{k['n_valid']}** 条有效评论（原始 {k['n_raw']} 条，失败跳过 {k['n_skipped']} 条）"
+        f"完成情感与主题抽取：整体好评率 **{k['good_rate']}%**（{k['good_count']}/{k['n_valid']}，{rate_note}），"
+        f"负向占 **{neg_pct}%**（{neg_cnt}/{k['n_valid']} 条）；情感分布为 {senti_text}。"
+    )
+    lines.append("")
+
+    top_theme = k.get("top_theme")
+    top_pain = k.get("top_pain")
+    if top_theme and top_pain:
+        same = str(top_theme["topic"]) == str(top_pain["topic"])
+        if same:
+            lines.append(
+                f"主题层面，**{top_theme['topic']}** 既是提及最多的主题（{top_theme['mentions']} 条），"
+                f"也是负面最集中的主题（负面 {top_pain['negative']} 条，负面提及率 {top_pain['neg_rate']}% "
+                f"= {top_pain['negative']}/{top_pain['mentions']}）—— 高频与风险同源。"
+            )
+        else:
+            lines.append(
+                f"主题层面，提及最多的是 **{top_theme['topic']}**（{top_theme['mentions']} 条）；"
+                f"负面最集中的是 **{top_pain['topic']}**（负面 {top_pain['negative']} 条，"
+                f"负面提及率 {top_pain['neg_rate']}% = {top_pain['negative']}/{top_pain['mentions']}）。"
+            )
+        lines.append("")
+
+    pri = prioritize_pains(analysis, payload, scenario_key, limit=1)
+    if pri:
+        top = pri[0]
+        lines.append(
+            f"**首要行动**：优先处理 **{top['topic']}**（{top['tier']}，优先级分 {top['priority_score']}）——{top['action']}"
+        )
+        lines.append("")
+    return lines
 
 
 def _to_csv_bytes(df: pd.DataFrame) -> bytes:
@@ -162,6 +215,9 @@ def build_markdown_report(
     )
     lines.append("")
 
+    # ---- 执行摘要（报告首屏：样本口径 → 结构发现 → 首要行动） ----
+    lines.extend(_executive_summary(analysis, payload, scenario_name))
+
     # ---- 一、核心结论 ----
     lines.append("## 一、核心结论")
     lines.append("")
@@ -170,11 +226,11 @@ def build_markdown_report(
     lines.append(f"- **整体好评率**：{k['good_rate']}%（{k['good_count']} / {k['n_valid']}）{rate_note}。")
     top_theme = k.get("top_theme")
     if top_theme:
-        lines.append(f"- **高频核心主题 TOP1**：{top_theme['topic']}（提及 {top_theme['mentions']} 条，占有效评论 {top_theme['mentions'] / max(k['n_valid'], 1) * 100:.1f}%）。")
+        lines.append(f"- **高频核心主题 TOP1**：{top_theme['topic']}（提及 {top_theme['mentions']}/{k['n_valid']} 条，占有效评论 {top_theme['mentions'] / max(k['n_valid'], 1) * 100:.1f}%）。")
     top_pain = k.get("top_pain")
     if top_pain:
         lines.append(
-            f"- **最高发负面痛点**：{top_pain['topic']}（负面 {top_pain['negative']} 条，负面提及率 {top_pain['neg_rate']}%，优先级分 {top_pain['priority_score']}）。"
+            f"- **最高发负面痛点**：{top_pain['topic']}（负面 {top_pain['negative']}/{top_pain['mentions']} 条，负面提及率 {top_pain['neg_rate']}%，优先级分 {top_pain['priority_score']}）。"
         )
     if q.get("available"):
         lines.append(
