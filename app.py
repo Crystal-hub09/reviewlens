@@ -12,8 +12,10 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import random
+import sys
 import traceback
 from collections import defaultdict
 from datetime import date, datetime
@@ -22,6 +24,34 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
+
+# ---------------------------------------------------------------------------
+# 本地模块缓存自愈：Streamlit Community Cloud 的常驻进程在代码更新后，可能仍保留
+# 旧版本的本地模块（如旧 analytics.py 缺少新导出的常量/函数，触发 ImportError）。
+# 启动时用构建标记比对（与 config.BUILD_TAG 保持一致）：标记不一致则清理本地模块缓存，
+# 让本次运行从最新源码重新导入；正常本地运行或模块已是最新时不会重复清理。
+# ---------------------------------------------------------------------------
+_BUILD_TAG = "1.2.0"
+_LOCAL_MODULES = (
+    "analytics",
+    "calibration",
+    "cleaning",
+    "config",
+    "evaluation",
+    "export",
+    "insights",
+    "llm_client",
+    "pipeline",
+    "prompts",
+    "schema",
+    "fallback",
+    "storage",
+    "ui",
+)
+if getattr(sys.modules.get("config"), "BUILD_TAG", None) != _BUILD_TAG:
+    for _mod_name in _LOCAL_MODULES:
+        sys.modules.pop(_mod_name, None)
+    importlib.invalidate_caches()
 
 import ui
 

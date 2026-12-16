@@ -20,6 +20,10 @@ GOLDEN_LABELS_PATH = DATA_DIR / "golden_labels.csv"
 
 PROMPT_VERSION = "v1.0"
 
+# 本地模块构建标记：app.py 启动时用它与已加载模块比对，不一致会清理本地模块缓存后重新导入
+# （Streamlit Community Cloud 常驻进程热更新时可能保留旧模块）。每次发布改动本地模块时同步更新。
+BUILD_TAG = "1.2.0"
+
 
 def _load_dotenv_once() -> None:
     """本地开发时从 .env 读取配置；未安装 python-dotenv 也不影响运行。"""
