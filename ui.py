@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import html
+import re
 from typing import Any
 
 import streamlit as st
@@ -25,15 +26,41 @@ def esc(value: Any) -> str:
     return html.escape(str(value if value is not None else ""), quote=True)
 
 
+def highlight_text(
+    content: str,
+    evidences: list[str] | None = None,
+    keywords: list[str] | None = None,
+) -> str:
+    """原文单次扫描高亮：证据片段 → 黄色 rl-mark；搜索关键词 → 蓝色 rl-kw。
+
+    先按原文匹配位置切分，再逐段转义后拼接，避免 HTML 注入与标签被关键词破坏；
+    多个片段重叠时优先匹配更长者。
+    """
+    text = str(content or "")
+    ev_list = sorted({str(e).strip() for e in (evidences or []) if str(e).strip()}, key=len, reverse=True)
+    kw_list = sorted({str(k).strip() for k in (keywords or []) if str(k).strip()}, key=len, reverse=True)
+    candidates = sorted(set(ev_list) | set(kw_list), key=len, reverse=True)
+    if not text or not candidates:
+        return esc(text)
+    ev_set = {e.casefold() for e in ev_list}
+    pattern = re.compile("|".join(re.escape(c) for c in candidates), re.IGNORECASE)
+    out: list[str] = []
+    last = 0
+    for match in pattern.finditer(text):
+        start, end = match.span()
+        if start > last:
+            out.append(esc(text[last:start]))
+        matched = match.group(0)
+        cls = "rl-mark" if matched.casefold() in ev_set else "rl-kw"
+        out.append(f'<mark class="{cls}">{esc(matched)}</mark>')
+        last = end
+    out.append(esc(text[last:]))
+    return "".join(out)
+
+
 def highlight_evidence(content: str, evidences: list[str]) -> str:
     """把原文中的证据片段加 <mark> 高亮；全部内容先转义，按片段长度从长到短替换。"""
-    safe = esc(content)
-    unique = sorted({str(e).strip() for e in evidences if str(e).strip()}, key=len, reverse=True)
-    for ev in unique:
-        safe_ev = esc(ev)
-        if safe_ev and safe_ev in safe and f'<mark class="rl-mark">{safe_ev}</mark>' not in safe:
-            safe = safe.replace(safe_ev, f'<mark class="rl-mark">{safe_ev}</mark>', 1)
-    return safe
+    return highlight_text(content, evidences, None)
 
 
 # ---------------------------------------------------------------------------
@@ -54,6 +81,8 @@ div[data-testid="stElementContainer"]:has(iframe[title="rl-ux-bridge"]) { displa
 .stMain [data-testid="stElementContainer"]:has(h1) { min-height: 62px; flex: 0 0 auto; }
 .stMain [data-testid="stElementContainer"]:has(h5) { min-height: 22px; }
 .stMain [data-testid="stCaptionContainer"] { font-size: 12px; color: var(--rl-muted); }
+.stMain [data-testid="stAlert"] { padding: 0.55rem 0.85rem; border-radius: 8px; }
+.stMain [data-testid="stAlert"] p { font-size: 13px; line-height: 1.55; }
 .stMain [data-testid="stMarkdownContainer"] h5 { font-size: 16px !important; font-weight: 700 !important; color: var(--rl-ink); padding: 0; margin: 0; }
 .stMain hr { margin: 0.6rem 0; border-color: #EEF1F5; }
 .stSidebar [data-testid="stSidebarContent"] { padding-top: 1.1rem; }
@@ -90,7 +119,7 @@ div[data-testid="stElementContainer"]:has(iframe[title="rl-ux-bridge"]) { displa
 /* ---------- 通用卡片（带 key 的容器） ---------- */
 .st-key-sec_sentiment, .st-key-sec_themes, .st-key-sec_trend, .st-key-sec_pains,
 .st-key-sec_summary, .st-key-sec_drilldown, .st-key-dash_filter_card,
-.st-key-context_qoq, .st-key-context_alert {
+.st-key-context_qoq, .st-key-context_alert, .st-key-sec_compare, .st-key-dash_empty {
   background: #FFFFFF; border: 1px solid var(--rl-line); border-radius: var(--rl-radius);
   padding: 16px !important; box-shadow: 0 1px 2px rgba(15,23,42,.04);
   gap: 0.55rem; scroll-margin-top: 78px;
@@ -139,11 +168,25 @@ div[data-testid="stElementContainer"]:has(iframe[title="rl-ux-bridge"]) { displa
 .rl-filter-count { font-size: 12px; color: #475569; background: #F1F5F9; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
 .rl-filter-count b { color: var(--rl-primary-ink); }
 .rl-filter-hint { font-size: 12px; color: var(--rl-faint); }
-.st-key-chip_remove_senti button, .st-key-chip_remove_topic button, .st-key-chip_clear_all button {
+.st-key-chip_remove_senti button, .st-key-chip_remove_topic button, .st-key-chip_remove_date button,
+.st-key-chip_remove_keyword button, .st-key-chip_clear_all button, .st-key-empty_clear_all button {
   font-size: 12px !important; padding: 2px 10px !important; min-height: 28px !important; height: 28px !important;
   border-radius: 999px !important;
 }
-.st-key-chip_remove_senti button p, .st-key-chip_remove_topic button p, .st-key-chip_clear_all button p { font-size: 12px !important; }
+.st-key-chip_remove_senti button, .st-key-chip_remove_topic button, .st-key-chip_remove_date button,
+.st-key-chip_remove_keyword button {
+  background: #EFF6FF !important; border-color: #BFDBFE !important; color: #1D4ED8 !important;
+}
+.st-key-chip_remove_senti button:hover, .st-key-chip_remove_topic button:hover, .st-key-chip_remove_date button:hover,
+.st-key-chip_remove_keyword button:hover { background: #DBEAFE !important; border-color: #93C5FD !important; }
+.st-key-chip_remove_senti button p, .st-key-chip_remove_topic button p, .st-key-chip_remove_date button p,
+.st-key-chip_remove_keyword button p, .st-key-chip_clear_all button p, .st-key-empty_clear_all button p { font-size: 12px !important; }
+.st-key-chip_remove_senti button p, .st-key-chip_remove_topic button p, .st-key-chip_remove_date button p,
+.st-key-chip_remove_keyword button p { color: #1D4ED8 !important; font-weight: 600 !important; }
+.st-key-dl_filtered_csv button, .st-key-dl_filtered_xlsx button {
+  padding: 4px 11px !important; min-height: 34px !important; height: 34px !important; font-size: 12.5px !important;
+}
+.st-key-dl_filtered_csv button p, .st-key-dl_filtered_xlsx button p { font-size: 12.5px !important; }
 .st-key-pie_leg_positive button, .st-key-pie_leg_neutral button, .st-key-pie_leg_negative button,
 .st-key-pie_leg_good button, .st-key-pie_leg_bad button {
   font-size: 12px !important; padding: 4px 12px !important; min-height: 32px !important; height: 32px !important;
@@ -215,6 +258,38 @@ tr.rl-detail-row[hidden] { display: none; }
 .rl-copy:hover { background: #DBEAFE; border-color: #93C5FD; }
 .rl-copy.is-copied { background: #DCFCE7; border-color: #86EFAC; color: #15803D; }
 .rl-mark { background: #FEF3C7; color: #92400E; padding: 0 3px; border-radius: 3px; font-weight: 600; }
+.rl-kw { background: #DBEAFE; color: #1D4ED8; padding: 0 3px; border-radius: 3px; font-weight: 700; }
+.rl-badge.cal { background: #EDE9FE; color: #6D28D9; }
+.rl-manual { color: #6D28D9; font-weight: 600; }
+.rl-sub { font-size: 12px; font-weight: 400; color: #94A3B8; margin-left: 6px; }
+.rl-calib-quote {
+  background: #F8FAFC; border: 1px solid #E2E8F0; border-left: 3px solid var(--rl-primary);
+  border-radius: 6px; padding: 10px 12px; font-size: 13.5px; line-height: 1.7; color: #1F2937;
+  white-space: pre-wrap; margin-top: 4px;
+}
+
+/* ---------- 周期对比卡片 ---------- */
+.rl-cmp { display: flex; flex-direction: column; gap: 8px; }
+.rl-cmp-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rl-cmp-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.rl-cmp-pill.good { background: #DCFCE7; color: #15803D; }
+.rl-cmp-pill.bad { background: #FEE2E2; color: #B91C1C; }
+.rl-cmp-pill.flat { background: #F1F5F9; color: #475569; }
+.rl-cmp-range { font-size: 12px; color: #64748B; }
+.rl-cmp-range i { font-style: normal; color: #94A3B8; margin: 0 8px; }
+.rl-cmp-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rl-cmp-metric { display: flex; flex-direction: column; gap: 2px; background: #F8FAFC; border: 1px solid #EEF2F7; border-radius: 6px; padding: 8px 10px; }
+.rl-cmp-label { font-size: 11.5px; color: #64748B; font-weight: 600; }
+.rl-cmp-value { font-size: 13px; color: #1F2937; font-weight: 700; }
+.rl-cmp-value i { font-style: normal; color: #94A3B8; font-weight: 400; margin: 0 2px; }
+.rl-cmp-delta { font-size: 11.5px; font-weight: 700; }
+.rl-cmp-delta.good { color: #15803D; }
+.rl-cmp-delta.bad { color: #B91C1C; }
+.rl-cmp-delta.flat { color: #64748B; }
+.rl-cmp-topics { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: #475569; line-height: 1.6; }
+.rl-cmp-topics b { font-weight: 600; margin-right: 4px; }
+.rl-cmp-worse b { color: #B91C1C; }
+.rl-cmp-better b { color: #15803D; }
 
 /* ---------- 原文详情卡片 ---------- */
 .rl-review-card { border: 1px solid var(--rl-line); border-radius: var(--rl-radius); padding: 12px 14px; margin-bottom: 10px; background: #FFFFFF; transition: box-shadow .15s ease, border-color .15s ease; }
@@ -236,6 +311,11 @@ tr.rl-detail-row[hidden] { display: none; }
 .st-key-drill_tabs [role="tab"][aria-selected="true"] p { font-weight: 700; color: var(--rl-primary-ink); }
 
 /* ---------- 响应式：1280 以下图表纵向堆叠 ---------- */
+@media (max-width: 1366px) {
+  /* 五列指标在窄屏（1280/1366）下避免数值被省略号截断 */
+  [data-testid="stMetricValue"],
+  [data-testid="stMetricValue"] * { font-size: 1.35rem !important; line-height: 1.4 !important; }
+}
 @media (max-width: 1280px) {
   .st-key-chart_row_top [data-testid="stHorizontalBlock"],
   .st-key-chart_row_bottom [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
@@ -245,7 +325,10 @@ tr.rl-detail-row[hidden] { display: none; }
 }
 @media (max-width: 900px) {
   .rl-kpi-grid { grid-template-columns: 1fr; }
+  .rl-cmp-metrics { grid-template-columns: 1fr; }
+  .rl-cmp-topics { flex-direction: column; gap: 2px; }
 }
+.stMain button:focus-visible, .stSidebar button:focus-visible { outline: 2px solid var(--rl-primary); outline-offset: 2px; }
 </style>
 """
 
@@ -455,6 +538,78 @@ def empty_state_html(text: str, hint: str = "") -> str:
     )
 
 
+def _short_range(start: str, end: str) -> str:
+    if start[:4] == end[:4] and start[:4]:
+        return f"{start[5:]} ~ {end[5:]}"
+    return f"{start} ~ {end}"
+
+
+def _delta_span(delta: float, *, higher_is_better: bool, unit: str = "pp") -> str:
+    if abs(delta) < 0.05:
+        cls, txt = "flat", f"持平 0.0{unit}"
+    else:
+        good = delta > 0 if higher_is_better else delta < 0
+        cls = "good" if good else "bad"
+        txt = f"{delta:+.1f}{unit}"
+    return f'<span class="rl-cmp-delta {cls}">{esc(txt)}</span>'
+
+
+def period_compare_html(cmp: dict) -> str:
+    """周期对比卡片：结论 + 三组指标变化 + 负面增减主题。"""
+    if not cmp.get("available"):
+        return empty_state_html("周期对比不可用", str(cmp.get("reason", "所选区间数据不足")))
+    base, cur = cmp["base"], cmp["current"]
+    verdict = str(cmp.get("verdict", "基本持平"))
+    v_cls = {"改善": "good", "走弱": "bad"}.get(verdict, "flat")
+    icon = {"改善": "↑", "走弱": "↓"}.get(verdict, "→")
+
+    def metric(label: str, base_val: str, cur_val: str, delta_html: str) -> str:
+        return (
+            '<div class="rl-cmp-metric">'
+            f'<span class="rl-cmp-label">{esc(label)}</span>'
+            f'<span class="rl-cmp-value">{esc(base_val)} <i>→</i> {esc(cur_val)}</span>'
+            f"{delta_html}</div>"
+        )
+
+    metrics = "".join(
+        [
+            metric(
+                "好评率",
+                f"{base['good_rate']}%",
+                f"{cur['good_rate']}%",
+                _delta_span(float(cmp.get("delta_good_pp", 0.0)), higher_is_better=True),
+            ),
+            metric(
+                "负面率",
+                f"{base['neg_rate']}%",
+                f"{cur['neg_rate']}%",
+                _delta_span(float(cmp.get("delta_neg_pp", 0.0)), higher_is_better=False),
+            ),
+            metric(
+                "负面条数",
+                f"{int(base['negative'])} 条",
+                f"{int(cur['negative'])} 条",
+                _delta_span(float(cmp.get("delta_negative", 0)), higher_is_better=False, unit=" 条"),
+            ),
+        ]
+    )
+    worse = "、".join(f"{esc(r['topic'])}（{int(r['delta_negative']):+d}）" for r in cmp.get("top_worsen", [])) or "无"
+    better = "、".join(f"{esc(r['topic'])}（{int(r['delta_negative']):+d}）" for r in cmp.get("top_improve", [])) or "无"
+    return (
+        '<div class="rl-cmp">'
+        '<div class="rl-cmp-head">'
+        f'<span class="rl-cmp-pill {v_cls}">{icon} 口碑{esc(verdict)}</span>'
+        f'<span class="rl-cmp-range">当前期 {esc(_short_range(cur["start"], cur["end"]))} · {int(cur["n"])} 条'
+        f'<i>vs</i>基准期 {esc(_short_range(base["start"], base["end"]))} · {int(base["n"])} 条</span>'
+        "</div>"
+        f'<div class="rl-cmp-metrics">{metrics}</div>'
+        '<div class="rl-cmp-topics">'
+        f'<span class="rl-cmp-worse"><b>负面增加</b> {worse}</span>'
+        f'<span class="rl-cmp-better"><b>负面减少</b> {better}</span>'
+        "</div></div>"
+    )
+
+
 def _snippet_html(s: dict) -> str:
     senti_cls = SENT_CLS.get(s.get("senti_key", ""), "neu")
     senti_label = s.get("senti_label", "中性")
@@ -520,31 +675,41 @@ def summary_table_html(rows: list[dict], snippets_by_topic: dict[str, list[dict]
     return head + "".join(body) + "</tbody></table></div>"
 
 
-def review_card_html(review: dict, aspects: list[dict], *, show_copy: bool = True) -> str:
-    """单条原文证据卡：原文证据高亮 + 每方面情感徽章 + 复制原文按钮。"""
+def review_card_html(
+    review: dict,
+    aspects: list[dict],
+    *,
+    show_copy: bool = True,
+    keywords: list[str] | None = None,
+) -> str:
+    """单条原文证据卡：原文证据 / 搜索关键词高亮 + 方面情感徽章 + 复制原文按钮。"""
     rid = str(review.get("review_id", ""))
     content = str(review.get("content", ""))
     evidences = [str(a.get("evidence", "")) for a in aspects if a.get("evidence")]
     senti_key = str(review.get("overall_sentiment", "neutral"))
     senti_label = SENT_CN.get(senti_key, senti_key)
     senti_cls = SENT_CLS.get(senti_key, "neu")
-    content_html = highlight_evidence(content, evidences)
+    content_html = highlight_text(content, evidences, keywords)
     copy_btn = (
         f'<button type="button" class="rl-copy" data-copy="{esc(content)}">复制原文</button>'
         if show_copy
         else ""
     )
     conf = review.get("confidence", "-")
+    calibrated_badge = '<span class="rl-badge cal">已人工校准</span>' if review.get("calibrated") else ""
     head = (
         '<div class="rl-review-head">'
         f'<span class="rl-review-id">{esc(rid)}</span>'
         f'<span>{esc(review.get("date", "") or "无日期")}</span>'
         f'<span class="rl-badge {senti_cls}">AI 整体判定：{esc(senti_label)}</span>'
+        f"{calibrated_badge}"
         f"<span>置信度 {esc(conf)}</span>"
         f"{copy_btn}</div>"
     )
     summary = str(review.get("summary", "") or "").strip()
-    summary_html = f'<div class="rl-review-summary">AI 摘要：{esc(summary)}</div>' if summary else ""
+    summary_html = (
+        f'<div class="rl-review-summary">AI 摘要：{highlight_text(summary, None, keywords)}</div>' if summary else ""
+    )
     chips = []
     for a in aspects:
         a_senti = str(a.get("sentiment", "neutral"))
@@ -552,7 +717,10 @@ def review_card_html(review: dict, aspects: list[dict], *, show_copy: bool = Tru
         a_cls = SENT_CLS.get(a_senti, "neu")
         urgency = str(a.get("urgency", "low"))
         ev = str(a.get("evidence", "") or "").strip()
-        ev_part = f"「{esc(ev)}」" if ev else "（无片段）"
+        if a.get("manual"):
+            ev_part = '<span class="rl-manual">人工校准</span>'
+        else:
+            ev_part = f"「{esc(ev)}」" if ev else "（无片段）"
         chips.append(
             f'<span class="rl-ev-chip">{ev_part} '
             f'<span class="rl-badge {a_cls}">{esc(a_cn)}</span> 紧急度 {esc(urgency)} · 置信度 {esc(a.get("confidence", "-"))}</span>'

@@ -127,3 +127,53 @@ def test_excel_bytes_roundtrip_has_two_sheets():
     assert ws["A2"].value == "A1" and ws["B3"].value == "物流太慢"
     notes = wb["筛选说明"]
     assert notes["A2"].value == "场景" and notes["B2"].value == "测试场景"
+
+
+def test_highlight_text_marks_keywords_without_breaking_escape():
+    content = '节奏慢，<b>节奏</b>还行 & 台词好'
+    out = ui.highlight_text(content, ["节奏慢"], ["节奏", "台词"])
+    assert "&lt;b&gt;" in out and "<b>" not in out
+    assert '<mark class="rl-mark">节奏慢</mark>' in out
+    assert '<mark class="rl-kw">节奏</mark>' in out
+    assert '<mark class="rl-kw">台词</mark>' in out and "&amp;" in out
+
+
+def test_review_card_supports_keyword_and_calibration_badges():
+    card = ui.review_card_html(
+        {
+            "review_id": "M001",
+            "date": "2026-12-01",
+            "content": "节奏紧凑但结尾仓促",
+            "overall_sentiment": "negative",
+            "confidence": 1.0,
+            "summary": "节奏问题",
+            "calibrated": True,
+        },
+        [{"aspect": "节奏", "sentiment": "negative", "urgency": "low", "confidence": 1.0, "manual": True}],
+        keywords=["节奏"],
+    )
+    assert "已人工校准" in card
+    assert '<mark class="rl-kw">节奏</mark>' in card
+    assert 'class="rl-manual"' in card
+    assert "rl-mark" not in card  # 人工校准的方面无证据片段，仅关键词高亮
+
+
+def test_period_compare_html_renders_verdict_metrics_and_empty_state():
+    cmp = {
+        "available": True,
+        "base": {"start": "2026-11-24", "end": "2026-11-30", "n": 30, "good_rate": 53.3, "neg_rate": 13.3, "negative": 4},
+        "current": {"start": "2026-12-01", "end": "2026-12-07", "n": 36, "good_rate": 38.9, "neg_rate": 36.1, "negative": 13},
+        "delta_good_pp": -14.4,
+        "delta_neg_pp": 22.8,
+        "delta_negative": 9,
+        "verdict": "走弱",
+        "top_worsen": [{"topic": "故事逻辑", "delta_negative": 3}],
+        "top_improve": [{"topic": "化妆造型", "delta_negative": -1}],
+    }
+    html = ui.period_compare_html(cmp)
+    assert "口碑走弱" in html and "rl-cmp-pill bad" in html
+    assert "53.3%" in html and "38.9%" in html
+    assert "-14.4pp" in html and "+22.8pp" in html
+    assert "负面增加" in html and "故事逻辑" in html and "化妆造型" in html
+    empty = ui.period_compare_html({"available": False, "reason": "所选区间内没有评论数据"})
+    assert "rl-empty" in empty and "所选区间内没有评论数据" in empty

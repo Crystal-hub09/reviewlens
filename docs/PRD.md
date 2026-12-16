@@ -1,9 +1,9 @@
-# ReviewLens（口碑透镜）PRD v2.0
+# ReviewLens（口碑透镜）PRD v2.1
 
-> 版本：v2.0 · 2026-12-15 定稿
+> 版本：v2.1 · 2026-12-16（v2.0 为 12-15 功能基线；v2.1 补充 v1.2 分析闭环升级：关键词检索 / 时间筛选与周期对比 / 人工校准 / Excel 与粘贴导入）
 > 定位：应届生求职 **AI 应用开发实习生** 的 GitHub 作品集项目（同时可作为数据分析岗位作品）
 > 交付形态：可运行 Streamlit 应用 + 预计算示例首屏 + README + 60–90 秒演示视频 + 在线体验链接
-> 开发方式：vibe coding（AI 辅助编程），5 天单人交付
+> 开发方式：vibe coding（AI 辅助编程），5 天单人交付（后续 v1.1 交互升级、v1.2 分析闭环升级）
 
 ---
 
@@ -56,20 +56,21 @@
 
 ```
 reviewlens/
-├─ app.py                  # Streamlit 入口：布局、4 个 Tab、交互；不写业务计算
-├─ ui.py                   # 展示层：全局样式、HTML 片段（KPI 卡/摘要表/评论卡/空状态）、父页面交互脚本（零高 iframe 桥接）
+├─ app.py                  # Streamlit 入口：布局、4 个功能区、交互；不写业务计算
+├─ ui.py                   # 展示层：全局样式、HTML 片段（KPI 卡/筛选/摘要表/评论卡/周期对比/空状态）、关键词/证据高亮、父页面交互脚本（零高 iframe 桥接）
 ├─ config.py               # 读取 env / st.secrets；常量、路径、场景元信息
 ├─ prompts.py              # 所有 Prompt 模板 + PROMPT_VERSION；集中管理便于迭代
 ├─ schema.py               # Pydantic：LLM 抽取结果、任务、评测记录
 ├─ llm_client.py           # OpenAI 兼容调用：JSON 模式、超时、重试、缓存、用量统计
-├─ cleaning.py             # 字段校验、清洗、去重、脱敏、清洗报告
+├─ cleaning.py             # 字段校验、CSV/Excel 解析、粘贴文本转表、清洗、去重、脱敏、清洗报告
 ├─ pipeline.py             # 分批抽取：进度回调、校验、单条重试、跳过记录
 ├─ fallback.py             # 无 Key / 调用失败时的规则降级引擎
-├─ analytics.py            # 指标聚合：KPI、主题、趋势、环比、异常、priority_score
+├─ analytics.py            # 指标聚合：KPI、主题、趋势、环比、异常、priority_score；统一筛选 filter_payload（关键词 AND / 日期 / 情感 / 主题）与周期对比 compare_periods
+├─ calibration.py          # 人工校准叠加（情感 / 主题）、校准样本 JSONL、变更摘要
 ├─ insights.py             # 基于统计与证据的周报 / 任务 / 话术 / 摘要生成
 ├─ evaluation.py           # 一致率、混淆矩阵、低置信度占比、现场抽标
-├─ export.py               # CSV(utf-8-sig) / Excel(openpyxl，两 sheet) / Markdown 报告导出
-├─ storage.py              # SQLite：runs / reviews / aspects / cache / task_status
+├─ export.py               # CSV(utf-8-sig) / Excel(openpyxl，两 sheet) / Markdown 报告导出（含周期对比结论）
+├─ storage.py              # SQLite：runs / reviews / aspects / cache / task_status / calibrations
 ├─ config/
 │  ├─ taxonomy.json        # 3 个场景的固定标签体系（分组、定义、正反例）
 │  └─ scenario.json        # 场景名、示例数据文件、默认字段映射
@@ -81,24 +82,26 @@ reviewlens/
 │  ├─ gen_demo_data.py     # 可复现生成 3 套合成示例数据
 │  ├─ precompute_demo.py   # 生成 demo 预计算结果
 │  ├─ eval_report.py       # 生成 docs/eval_report.md
-│  └─ capture_assets.py    # Playwright + 本机 Edge 自动截图 / 录制 60–90 秒演示视频（仅素材生成用）
-├─ tests/                  # 71 个 pytest 用例（离线，含 9 个 AppTest + ui.py 单测）
+│  └─ capture_assets.py    # Playwright + 本机 Edge 自动生成 21 张截图、预览 GIF、80.8 秒演示视频（仅素材生成用）
+├─ tests/                  # 88 个 pytest 用例（离线，含 13 个 AppTest + 10 个 ui.py 单测）
 ├─ docs/
-│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md / release_notes_v1.1.0.md
-│  ├─ images/              # 16 张界面静帧（含全页长图与交互演示，1440×900）
-│  └─ video/               # reviewlens-demo.mp4（83s，中文字幕）、reviewlens-preview.gif、timings.json
+│  ├─ PRD.md / eval_report.md / release_notes_v1.0.0.md / release_notes_v1.1.0.md / release_notes_v1.2.0.md
+│  ├─ images/              # 21 张界面静帧（1440×900，含全页长图；17–21 为 v1.2 新增）
+│  └─ video/               # reviewlens-demo.mp4（80.8s，中文字幕）、reviewlens-preview.gif、timings.json
+├─ .devcontainer/          # 开发容器配置
 ├─ requirements.txt / .env.example / .gitignore / LICENSE / README.md
 └─ .github/workflows/ci.yml
 ```
 
-**依赖方向**：`app.py → pipeline / analytics / insights / evaluation / export / storage`；`pipeline → llm_client / schema / prompts / cleaning / fallback`。禁止 UI 里嵌业务逻辑。
+**依赖方向**：`app.py → pipeline / analytics / calibration / insights / evaluation / export / storage`；`pipeline → llm_client / schema / prompts / cleaning / fallback`。绝不在 UI 里写业务计算。
 
 ---
 
 ## 4. 数据契约
 
-### 4.1 输入 CSV
-必需：`评论内容`；可选：`评论时间`（多种格式自动解析，失败置空）、`评分`（1–5，可空）、`点赞数`（可空）、`评论ID`（无则生成 `R0001…`）、`平台`。字段映射由用户在「数据与标签」中下拉选择。
+### 4.1 输入数据
+- **CSV**（UTF-8 / GB18030 自动识别）或 **Excel `.xlsx`（读取首个工作表，列名去首尾空白）**；也可在「数据与标签」直接**粘贴评论文本**（每行一条，自动生成 `评论ID = P0001…`，列 `评论ID / 评论内容`，最多 5000 行，空内容报错）。
+- 必需列：`评论内容`；可选列：`评论时间`（多种格式自动解析，失败置空）、`评分`（1–5，可空）、`点赞数`（可空）、`评论ID`（无则生成 `R0001…`）、`平台`。字段映射由用户在「数据与标签」中下拉选择。
 
 ### 4.2 清洗（cleaning.py）
 1. 去首尾空白、全角/半角统一、压缩连续空白、去 HTML 标签与 URL；
@@ -136,10 +139,12 @@ reviewlens/
 | `aspects` | run_id, review_id, aspect, sentiment, evidence, confidence, urgency |
 | `cache` | content_hash(PK), model, prompt_version, result_json, created_at |
 | `task_status` | run_id, topic, status(todo/doing/done) |
+| `calibrations` | run_id, review_id, sentiment(null=仅改主题/保留 AI 情感), topics_json(数组；空数组=人工判无主题), updated_at；主键 `(run_id, review_id)` |
 
 - 位置 `data/app.db`；若目录不可写或初始化失败 → 自动切内存模式（`session_state`），页面显示一次性提示，不影响功能。
 - LLM 缓存键：`sha256(model + prompt_version + content)`；命中则跳过 API。
 - 上传数据分析默认不落永久历史，只保留当前 run；历史对比读最近两次同场景 run。
+- 人工校准按 `run_id` 读取；`apply_calibrations` 只在读取时叠加副本，不改原始 `result_payload`；校准变更通过 `_calib_sig` 使分析 / scoped / 导出缓存失效；`set_calibration` 对 topic 去空白并过滤空项，`delete_calibration` 撤销。SQLite 不可用时同样内存降级。
 
 ---
 
@@ -160,12 +165,13 @@ reviewlens/
 **顶栏**：项目名 + 场景预设下拉（影视短评 / 电商商品评论 / APP 用户反馈）+ 数据来源徽标（示例数据 / 上传数据）+ 模型状态徽标（LLM / 降级规则模式 / 未配置 Key）+ 「导出报告」快捷按钮。
 **左侧栏「分析参数配置」**：默认展开，右上角常显折叠按钮（折叠后主区占满宽度、左上角按钮可展开）；参数按功能分组（情感粒度 / 主题展示数量，口径说明为折叠分组）；情感粒度（三分类 / 二分类：好评=正向+中性、差评=负向）、主题展示数（TOP5 / TOP10 / TOP20）；Prompt 版本与模型名状态仅作说明。
 **导航**：主区使用横向 `st.radio`（`key="nav"`）并样式化为分段 Tab（选中项加粗 + 白底 + 底部主题色下划线）；右侧全局「导入我的数据」主按钮；受 Streamlit 限制，控件状态通过 `_go_nav` 中转键在下一轮渲染前生效，页面切换带淡入过渡；仅渲染当前页（懒加载）。
-**全局**：`layout="wide"`；情感粒度与主题展示数量为纯统计参数，修改后立即生效（不重跑 LLM）；切换功能区不重算；`st.session_state` 保存 `result_payload / raw_df / clean_df / clean_report / weekly_report / action_results / live_eval_result` 以及看板筛选状态 `dash_sentiment / dash_topic / drill_tabs / drill_page_*`。
+**全局**：`layout="wide"`；情感粒度与主题展示数量为纯统计参数，修改后立即生效（不重跑 LLM）；切换功能区不重算；`st.session_state` 保存 `result_payload / raw_df / clean_df / clean_report / weekly_report / action_results / live_eval_result`，看板筛选状态 `dash_sentiment / dash_topic / dash_keyword / dash_date_range / cmp_cur / cmp_base / drill_tabs / drill_page_*`，以及校准签名 `_calib_sig` 与导出缓存 `_dash_export_cache`。顶栏数据来源区分 `示例数据 / 上传文件 / 粘贴文本`。
 
 ### Tab 1 核心看板（默认）
 - **KPI 交互卡片（4 张，`ui.kpi_grid_html`）**：有效评论数（原始/去重/跳过）、整体好评率（附环比 delta）、高频主题 TOP1（提及数、占比）、最高发负面痛点（负面条数、负面提及率）；hover 阴影上浮 + 轻微缩放，点击平滑滚动并高亮对应模块（`rl-flash`）；下方为**效率对比条**（本次分析 N 条、工具耗时 X s、人工预估 N×30s、提效倍数 = 人工/实际，注明"按 30 秒/条估算"）。
 - **系统提示条**：未配置 Key / 规则降级 / 大模型全部失败时显示，右上角 × 关闭后本次会话不再显示，切换场景、重跑分析或修改参数后复现。
-- **全局筛选条（`dash_filter_card`）**：情感筛选（`st.segmented_control`：全部 / 正向 / 中性 / 负向；二分类模式为全部 / 好评 / 差评）+ 主题筛选下拉 + 「导出 CSV」「导出 Excel」按钮；显示命中计数（`命中 X / N 条`）与当前筛选标签（可单个 × 清除或清除全部）。筛选变化时通过 `_get_scoped_analysis` 按情感范围重算一派生指标并缓存，主题排行 / 痛点 / 摘要表 / 原文依据同步联动；情感占比、趋势、环比、异常预警保持全量口径并在提示中注明。
+- **全局筛选条（`dash_filter_card`）**：上排 = 情感筛选（`st.segmented_control`：全部 / 正向 / 中性 / 负向；二分类模式为全部 / 好评 / 差评）+ 主题筛选下拉 + **关键词搜索**（Material 搜索图标，placeholder「如：节奏 演员（空格分隔 = 同时包含）」）；下排 = **时间范围日期选择**（`st.date_input` 双日期，默认全量，范围限制在数据时间边界内）+ 命中计数（`命中 X / N 条`）与筛选标签（情感 / 主题 / 时间 `MM-DD~MM-DD` / 关键词，可单个 × 清除或「清除全部」；无筛选时显示「未设置筛选」）+ 右对齐「导出 CSV」「导出 Excel」紧凑按钮。任一筛选生效时经 `analytics.filter_payload`（唯一入口：情感 / 主题 / 日期闭区间 / 关键词多词 AND）得到命中评论，`_get_scoped_analysis` 按叠加范围重算主题排行、痛点、摘要表、原文依据与分页并缓存；情感占比、趋势按当前筛选口径重绘（仅情感筛选时保持全量口径），环比 / 异常预警保持全量口径并在图注注明；`n_hit == 0` 渲染空状态卡片与「清除全部筛选」，不再渲染下方模块。
+- **周期对比卡片（`sec_compare`，位于 2×2 图表之后、摘要表之前）**：左侧标题「周期对比 · 版本前后 / 时段变化」+ 说明「选择两个时段，自动判断口碑变化」；右侧「当前期」「基准期」两个 `st.date_input`（默认当前期 = 最近 7 天、基准期 = 紧邻前 7 天，可自选，跨度不足按中点切分，单日数据不可用）；下方 `ui.period_compare_html` 渲染结论胶囊（口碑改善 / 走弱 / 基本持平）、区间与样本量、三组指标（好评率 / 负面率 / 负面条数 的前值 → 后值与 delta）以及负面增加 / 负面减少主题；无可用对比时显示空状态；结论同步写入 Markdown 报告核心结论。
 - **环比 + 异常预警卡片**：环比展示负面率 / 好评率前后对比与 delta；异常预警展示命中日期、负面率、基线偏离、z 值与当日样本量；无数据/无异常时用弱图标 + 浅灰空状态（`ui.empty_state_html`）。
 - **图表 2×2（Plotly 交互，统一 Tooltip 与主题色）**：
   - 左上 情感占比环形图：正向绿 / 中性灰 / 负向红，中心标注有效评论总数与「有效评论数」；hover 显示分类 / 条数 / 占比；图例改为图下 3 个可点击胶囊按钮，点击即全局筛选对应情感（再次点击恢复全部），未选中扇区降低透明度；
@@ -174,38 +180,41 @@ reviewlens/
   - 右下 负面痛点横向条形图（TOP8，按负面条数降序）：hover 显示主题 / 负面条数 / 占有效评论比例；点击条形与主题排行同样联动筛选；
   - 无时间字段时隐藏趋势图并提示；页面顶部筛选变化时，筛选范围外的主题自动从选项中剔除。
 - **高频观点摘要表（`ui.summary_table_html`）**：列 = 主题、分组、情感倾向、核心观点摘要、提及次数、负面数；表头「提及次数」「负面数」可点击升 / 降序排序；列边界可鼠标拖拽调宽（`colgroup` + `.rl-resizer`）；行 hover 整行高亮；点击行内联展开原文片段（含证据高亮与「复制原文」按钮），再次点击收起；主题筛选激活时只保留该主题行并高亮。
-- **原文依据下钻（`drill_tabs`）**：横向 Tab 直接展示全部主题（不再用下拉框），点击即切换；每个主题内支持「仅看负面评论」、分页列表（每页 6 条，上一页 / 下一页）；每条评论为 `ui.review_card_html`（评论 ID、原文、AI 整体情感、置信度、AI 摘要、方面级证据高亮与紧急度），并带「复制原文」按钮；筛选条的情感筛选同步作用于列表范围。
+- **原文依据下钻（`drill_tabs`）**：横向 Tab 直接展示全部主题（不再用下拉框），点击即切换；每个主题内支持「仅看负面评论」、分页列表（每页 6 条，上一页 / 下一页）；每条评论为 `ui.review_card_html`（评论 ID、原文、AI 整体情感、置信度、AI 摘要、方面级证据高亮与紧急度，已人工校准显示紫色「已人工校准」徽章与「人工校准」标记），并带「复制原文」按钮；`ui.highlight_text` 单次正则扫描同时把主题证据标为黄色 `rl-mark`、搜索关键词标为蓝色 `rl-kw`（先逐段转义再包裹 `<mark>`），摘要与证据片段同步高亮；筛选条的情感 / 时间 / 关键词筛选同步作用于列表范围。
 - **复制与滚动（`ui.PARENT_SCRIPT`，零高同源 iframe 注入父页面）**：事件委托实现 `[data-copy]` 复制（Clipboard API + `execCommand` 降级与「已复制」反馈）、`.rl-kpi[data-scroll]` 平滑滚动 + 高亮、排序 / 展开 / 拖拽列宽；1280px 以下首次进入自动收起侧栏（每会话一次，之后尊重用户手动展开）。
 - **二分类口径**：图表、筛选选项与好评率同步切换口径，卡片 `help` 显示公式。
 
 ### Tab 2 数据与标签
 - **全局入口（可发现性）**：主区导航行右侧常驻「导入我的数据」主按钮（在数据页以外显示），点击直达本页；空状态页提供同样跳转按钮。
-- **上传区**：四步提示「① 上传评论 CSV 或加载示例数据 → ② 核对字段映射 → ③ 查看清洗报告 → ④ 点击「开始分析」」；`st.file_uploader` 显式中文标签（不隐藏），并附「下载 CSV 模板」按钮（列：评论ID/评论内容/评论时间/评分/点赞数，3 行示例，utf-8-sig）；CSV 上传（utf-8 / gb18030 自动尝试）、预览前 5 行、字段映射下拉、校验提示（缺评论内容 / 无有效行 / 文件过大 > 5MB）。
+- **上传区**：四步提示「① 上传评论文件（CSV / Excel）、粘贴文本或加载示例数据 → ② 核对字段映射 → ③ 查看清洗报告 → ④ 点击「开始分析」」；`st.file_uploader` 显式中文标签（不隐藏，支持 `.csv` 与 `.xlsx`），并附「下载 CSV 模板」按钮（列：评论ID/评论内容/评论时间/评分/点赞数，3 行示例，utf-8-sig）、「重新加载示例数据」「加载示例数据并查看看板」；CSV 上传（utf-8 / gb18030 自动尝试）或 Excel（首个工作表，异常转为中文提示）、预览前 5 行、字段映射下拉、校验提示（缺评论内容 / 无有效行 / 文件过大 > 5MB / Excel 读取失败）。
+- **粘贴文本快速试跑**：`st.expander`「没有文件？直接粘贴评论文本（每行一条，自动编号，适合快速试跑）」内 `st.text_area` + 按钮「导入粘贴文本并继续」；`cleaning.text_to_dataframe` 每行一条生成 `评论ID = P0001…`，成功后写入数据状态、来源标记 `paste` 与绿色提示条「已导入 N 条粘贴评论…」，随后进入字段映射与清洗报告。
 - **示例数据**：「加载示例数据」→ 载入当前场景示例 CSV（并可直接用预计算结果秒看）。
-- **参数与运行**：点击「开始分析」→ `st.progress` + `st.status` 实时显示"已处理 X / 共 Y；失败 Z"；失败条目可展开看原因；结束后自动切到看板。
+- **参数与运行**：点击「开始分析」（带播放图标）→ `st.progress` + `st.status` 实时显示"已处理 X / 共 Y；失败 Z"；失败条目可展开看原因；结束后自动切到看板。
 - **清洗报告**：原始条数、去重条数、过滤条数（空/过短/近似重复）、有效条数、时间范围；每步明细表。
 - **标签体系**：展示当前场景分组标签表（标签、定义、正反例），注明"固定枚举，保证跨期口径一致"；支持下载 `taxonomy.json`。
 
 ### Tab 3 溯源质检
 - **筛选**：主题（含"全部"）、情感倾向、仅看低置信度（< 0.6）。
-- **质量校验卡**：抽检条数、情感一致率、主题一致率、低置信度占比、失败跳过数及失败率（口径小字说明）。
+- **评论明细表**：评论ID / 日期 / 原文 / 主题 / 情感 / 置信度 / 证据片段；随筛选实时显示 `筛选结果：k / N`。
+- **人工校准（修正 AI 误判，联动全局重算）**：说明文案 + 已校准条数与最近更新时间（`YYYY-MM-DD HH:MM:SS`）；校准范围单选（低置信度 / 全部评论 / 已校准）；评论下拉显示 `ID · 置信度 · AI 情感 · AI 主题[ · 已校准]`；左侧显示 AI 原判与原文引用块，右侧人工判定情感（单选 正向 / 中性 / 负向）与人工判定主题（`st.multiselect` 固定标签，留空 = 无明确主题），按钮「保存校准」（主按钮，保存到 SQLite → `_reset_outputs()` → 使缓存失效重算 → toast）与「撤销校准」（disabled 当未校准；删除记录并恢复）；已校准时显示「`已人工校准 · 时间 · 再次保存将覆盖`」与「导出校准样本 JSONL」按钮及样本说明；校准基于未修改的 `result_payload`，评测始终读未校准数据。
+- **质量校验卡**：抽检条数、情感一致率、主题完全一致率、低置信度占比、失败跳过数及失败率（口径小字说明）。
 - **混淆矩阵**：3×3 热力图（人工为行、AI 为列）。
 - **抽检对比表**：示例数据展示 `golden_labels.csv` 60 条对比，不一致行高亮；上传数据用 `st.data_editor` 现场抽 20 条，用户填写人工情感/主题后实时算一致率（未填不计入分母）。
-- **评论明细表**：评论ID / 日期 / 原文 / 主题 / 情感 / 置信度 / 证据片段。
-- **导出**：分析结果 CSV（评论级 + 方面级两张，utf-8-sig）。
+- **导出**：分析结果 CSV（评论级 + 方面级 + 失败记录，utf-8-sig）；校准样本 JSONL。
 
 ### Tab 4 AI 行动中心
 - **一键生成口碑周报**：4 段结构「整体口碑概况 / TOP3 好评点 / TOP3 核心痛点 / 本周优化建议」；Prompt 只喂统计与代表评论，禁止编造；结果用 `st.code` 展示并附复制按钮；注明生成模型与 Prompt 版本。
 - **改进任务清单**：主题行 = 优先级、问题主题、负面提及数、优先级分、建议动作、查看原文（expander）、状态；按 `priority_score` 降序；状态用 `st.data_editor` 可改（存 SQLite 或 session）；导出 CSV。
 - **痛点内容生成**：下拉选痛点主题 → 三个按钮/分段：客服统一回复话术、产品优化需求描述（问题 / 证据 / 影响面 / 建议 / 验收标准）、用户安抚文案；每段可复制；附引用评论 ID。
-- **完整报告导出**：合并「看板核心结论 + 周报 + 任务清单 + 质检与数据附录」为 Markdown，`download_button`；附录含数据来源、样本量、清洗与失败统计、模型、Prompt 版本、已知局限。
+- **完整报告导出**：合并「看板核心结论（含周期对比结论）+ 周报 + 任务清单 + 质检与数据附录」为 Markdown，`download_button`；附录含数据来源、样本量、清洗与失败统计、模型、Prompt 版本、已知局限。
 
-### 6.1 视觉与工程规范（v1.1 交互升级）
-- **展示层独立**：`ui.py` 集中维护 `GLOBAL_CSS`、HTML 片段与父页面交互脚本，`app.py` 只负责状态与组合；所有用户/模型文本经 `ui.esc()` 转义，证据高亮由 `ui.highlight_evidence()` 按长度倒序转义后包裹 `<mark class="rl-mark">`。
+### 6.1 视觉与工程规范（v1.1 交互升级 / v1.2 体验打磨）
+- **展示层独立**：`ui.py` 集中维护 `GLOBAL_CSS`、HTML 片段与父页面交互脚本，`app.py` 只负责状态与组合；所有用户/模型文本经 `ui.esc()` 转义；`ui.highlight_text(content, evidences, keywords)` 对原文做单次正则扫描（候选词按长度倒序、`IGNORECASE`），按命中来源区分黄色证据 `rl-mark` 与蓝色关键词 `rl-kw`，逐段转义后包裹 `<mark>`；`ui.highlight_evidence` 保留为兼容封装。
 - **设计令牌**：`--rl-primary #2563EB`、`--rl-ink #1F2937`、`--rl-muted #6B7280`、`--rl-faint #94A3B8`、`--rl-line #E8EBF0`、圆角 8px；卡片统一 16px 内边距 + 极淡投影，模块间距 12–20px；模块标题 16px 加粗、指标数值 24px 加粗主色、辅助说明 12px 浅灰。
 - **父页面桥接**：Streamlit 无法直接向前端注入事件脚本，`ui.bind_parent_behaviors()` 用 1px 高的同源 `st.iframe` 执行一次 `PARENT_SCRIPT`，以 `window.parent.document` 事件委托绑定复制 / 滚动高亮 / 表格排序、展开、列宽拖拽 / 窄屏自动折叠；iframe 容器用 CSS 隐藏，不占布局。
-- **响应式**：`max-width: 1280px` 时图表 2×2 纵向堆叠、KPI 2 列，首次进入自动收起侧栏；1366×768 下无横向滚动，首屏可见标题、控制区、4 张 KPI、效率条、筛选条与环比 / 预警。
-- **导出**：看板筛选条右上角「导出 CSV」（UTF-8-SIG）/「导出 Excel」（`export.excel_bytes`，`openpyxl` 写入「筛选结果」「筛选说明」两个 sheet）；顶栏保留「导出报告 (MD)」。
+- **v1.2 交互细节**：关键按钮带 Material 图标（导出报告 / 导入我的数据 / 开始分析 / 导出 CSV / 导出 Excel / 保存校准 / 撤销校准 / 导出 JSONL）；筛选标签统一蓝色胶囊（`#EFF6FF/#BFDBFE/#1D4ED8`）；系统提示条紧凑化（13px 字号、收紧 padding）；筛选条列宽上排 `[2.0, 1.45, 1.95]`、下排 `[1.5, 1.85, 1.75]` 且导出按钮高 34px，保证 1366×768 不折行；周期对比卡（`.rl-cmp-*`）置于四图之后；`button:focus-visible` 主题色焦点环。
+- **响应式**：`max-width: 1366px` 时质量校验等 `stMetricValue` 五列指标字号自适应（1.35rem）避免省略号截断；`max-width: 1280px` 时图表 2×2 纵向堆叠、KPI 2 列，首次进入自动收起侧栏；`max-width: 900px` 时周期对比指标与主题增减单列；1366×768 下无横向滚动，首屏可见标题、控制区、4 张 KPI、效率条、筛选条与环比 / 预警。
+- **导出**：看板筛选条右上角「导出 CSV」（UTF-8-SIG）/「导出 Excel」（`export.excel_bytes`，`openpyxl` 写入「筛选结果」「筛选说明」两个 sheet；筛选说明含情感 / 主题 / 时间范围 / 关键词 / 命中数 / 运行模式等）；顶栏保留「导出报告 (MD)」；校准样本 JSONL；评论级 / 方面级 / 失败记录 / 任务清单 CSV。
 - **依赖**：`requirements.txt` 在原有 Streamlit / pandas / plotly / pydantic / openai 之外增加 `openpyxl>=3.1`。
 
 ---
@@ -226,6 +235,10 @@ reviewlens/
 | 情感一致率 | AI overall_sentiment 与人工一致的条数 / 已标注条数 | 仅统计有人工标签的样本 |
 | 主题一致率 | AI 主题集合与人工主题集合完全相同的条数 / 已标注条数 | 同时报告"主题命中率"（人工主题被 AI 覆盖的比例） |
 | 低置信度占比 | confidence < 0.6 的有效评论数 / N | 可下钻 |
+| 关键词搜索 | 清洗后原文大小写不敏感子串匹配；空格分隔多词同时包含（AND）；多个词用空格拆分、小写去重 | 空关键词不筛选；命中评论参与主题 / 痛点 / 摘要 / 原文 scoped 聚合 |
+| 时间范围筛选 | 评论日期闭区间 `[start, end]`（ISO 日期规范化，起止反转自动交换）；默认全量 | 启用筛选时无日期评论不计入；起止超出数据边界自动回退全量 |
+| 周期对比 | `default_compare_ranges`：当前期 = 最近 7 天、基准期 = 紧邻前 7 天（跨度不足按中点切分，单日返回不可用）；`signal = Δ好评率pp − Δ负面率pp`（`delta_good_pp` / `delta_neg_pp`），`abs(signal) < 1.0` → 基本持平，> 0 → 改善，< 0 → 走弱；主题按去重评论 ID 集合统计提及 / 负面变化 | 仅统计落在各区间且有日期的评论；报告仅 `available` 时写入「周期对比」条目 |
+| 人工校准 | 情感：覆盖 `overall_sentiment` 并设 `calibrated=True`、`confidence=1.0`；主题：`topics` 为 `None` 时只改情感保留原 aspects；`[]` 时移除全部 aspects；人工主题 aspect 带 `manual=True`、`evidence=""`、`sentiment=校准情感`、`confidence=1.0` | 只叠加在有效 payload；原始 `result_payload` 与评测基线不变；空校准直接复用原对象 |
 
 ---
 
@@ -269,7 +282,7 @@ reviewlens/
 | **D2** | schema + prompts + llm_client（重试/缓存）+ pipeline（进度/失败跳过）+ fallback；生成 3 套预计算结果 | 点「开始分析」有进度与失败统计；断网/无 Key 自动降级；`scripts/precompute_demo.py` 产出 demo JSON |
 | **D3** | analytics（KPI/环比/异常/priority）+ 看板 4 图 + 摘要表 + 下钻；首屏预计算秒开；参数切换生效 | 看板完整渲染、点击主题联动原评、KPI 与口径一致、TOP N/粒度切换正确 |
 | **D4** | 溯源质检（golden labels、eval、混淆矩阵、现场抽标）+ 行动中心（周报/任务/话术/报告导出）+ CSV 导出 | 质检数字可复现；周报/任务/话术均可生成并复制；Markdown 报告可下载且含附录 |
-| **D5** | pytest ≥ 8 + GitHub Actions CI + README（含局限/评测/竞品对标/AI 协作记录）+ 截图/GIF + 60–90s 视频 + Streamlit Cloud 部署 + 代码清理 | CI 绿；README 能让陌生人跑起来；在线链接可访问；视频可播放；无 Key 不泄露 |
+| **D5** | pytest 全绿（首版 62 个，后续迭代至 88 个）+ GitHub Actions CI + README（含局限/评测/竞品对标/AI 协作记录）+ 截图/GIF + 60–90s 视频 + Streamlit Cloud 部署 + 代码清理 | CI 绿；README 能让陌生人跑起来；在线链接可访问；视频可播放；无 Key 不泄露 |
 
 > 止损线：D3 结束必须端到端跑通；若延期，砍图表美化与 P1，不砍「分析→看板→质检→行动」主链路。
 
@@ -305,12 +318,15 @@ reviewlens/
 - [ ] `golden_labels` 评测数字写入 README，可从 `evaluation.py` 复现
 - [ ] README 按 §12 完成，含局限、竞品对标与 AI 协作记录
 - [ ] 在线 Demo 可访问；演示视频 60–90 秒；仓库无密钥泄露
+- [ ] v1.1 / v1.2 迭代（全局筛选联动、关键词检索、时间范围与周期对比、人工校准、Excel / 粘贴导入）口径与 README 一致，新增测试纳入 `pytest` 与 CI
 
 ---
 
 ## 14. Backlog（P2，本期不做）
 
 共现 lift 关系图、AI 起草标签体系、对话式问数（只读 SQL）、PDF/Word 报告、多平台采集、图像/视频水印溯源、多用户与权限、定时任务与推送。
+
+> 按「数据分析应用产品完整链路」评估后明确**暂不纳入本期**的项：无监督语义聚类（需嵌入模型与聚类依赖，偏离轻量演示定位）、按周 / 月自定义聚合粒度（当前以日期范围 + 周期对比覆盖核心场景）、自定义负面预警阈值、工单负责人 / 处理进度字段、多项目 / 多数据源管理。
 
 ---
 

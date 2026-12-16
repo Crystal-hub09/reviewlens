@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS task_status (
     status TEXT NOT NULL DEFAULT 'todo',
     PRIMARY KEY (run_id, topic)
 );
+CREATE TABLE IF NOT EXISTS calibrations (
+    run_id TEXT NOT NULL,
+    review_id TEXT NOT NULL,
+    sentiment TEXT,
+    topics_json TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, review_id)
+);
 """
 
 TASK_STATUSES = ("todo", "doing", "done")
@@ -92,6 +100,7 @@ class Storage:
         self._mem_reviews: list[dict] = []
         self._mem_aspects: list[dict] = []
         self._mem_tasks: dict[tuple[str, str], str] = {}
+        self._mem_calibrations: dict[tuple[str, str], dict] = {}
 
         self.mode = "memory"
         self._connect()
@@ -285,6 +294,80 @@ class Storage:
                     self.conn.execute(
                         "INSERT OR REPLACE INTO task_status(run_id, topic, status) VALUES (?, ?, ?)",
                         (run_id, topic, status),
+                    )
+                    self.conn.commit()
+            except Exception:
+                self.write_errors += 1
+
+
+    # ------------------------------------------------------------------
+    # 人工校准（修正 AI 情感 / 主题判定，作为反馈样本）
+    # ------------------------------------------------------------------
+    def get_calibrations(self, run_id: str) -> dict[str, dict]:
+        """返回 {review_id: {"sentiment": str|None, "topics": [..], "updated_at": str}}。"""
+        out: dict[str, dict] = {}
+        if self.conn is not None:
+            try:
+                with self._lock:
+                    cur = self.conn.execute(
+                        "SELECT review_id, sentiment, topics_json, updated_at FROM calibrations WHERE run_id = ?",
+                        (run_id,),
+                    )
+                    for rid, sentiment, topics_json, updated_at in cur.fetchall():
+                        try:
+                            topics = json.loads(topics_json or "[]")
+                        except Exception:
+                            topics = []
+                        out[str(rid)] = {
+                            "sentiment": sentiment,
+                            "topics": [str(t) for t in topics] if isinstance(topics, list) else [],
+                            "updated_at": str(updated_at),
+                        }
+            except Exception:
+                self.write_errors += 1
+        for (rid_run, rid), value in self._mem_calibrations.items():
+            if rid_run == run_id:
+                out.setdefault(rid, value)
+        return out
+
+    def set_calibration(
+        self,
+        run_id: str,
+        review_id: str,
+        sentiment: str | None,
+        topics: list[str] | None,
+    ) -> None:
+        value = {
+            "sentiment": sentiment if sentiment in ("positive", "neutral", "negative") else None,
+            "topics": [str(t).strip() for t in (topics or []) if str(t).strip()],
+            "updated_at": _now(),
+        }
+        self._mem_calibrations[(run_id, review_id)] = value
+        if self.conn is not None:
+            try:
+                with self._lock:
+                    self.conn.execute(
+                        "INSERT OR REPLACE INTO calibrations(run_id, review_id, sentiment, topics_json, updated_at)"
+                        " VALUES (?, ?, ?, ?, ?)",
+                        (
+                            run_id,
+                            review_id,
+                            value["sentiment"],
+                            json.dumps(value["topics"], ensure_ascii=False),
+                            value["updated_at"],
+                        ),
+                    )
+                    self.conn.commit()
+            except Exception:
+                self.write_errors += 1
+
+    def delete_calibration(self, run_id: str, review_id: str) -> None:
+        self._mem_calibrations.pop((run_id, review_id), None)
+        if self.conn is not None:
+            try:
+                with self._lock:
+                    self.conn.execute(
+                        "DELETE FROM calibrations WHERE run_id = ? AND review_id = ?", (run_id, review_id)
                     )
                     self.conn.commit()
             except Exception:

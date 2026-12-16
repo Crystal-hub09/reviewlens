@@ -142,6 +142,7 @@ def build_markdown_report(
     action_results: dict[str, dict] | None = None,
     golden_eval: dict | None = None,
     live_eval: dict | None = None,
+    period_compare: dict | None = None,
 ) -> str:
     """合并「看板核心结论 + 周报 + 任务清单 + 话术 + 质检 + 数据附录」为 Markdown。"""
     meta = payload.get("meta", {}) or {}
@@ -182,6 +183,8 @@ def build_markdown_report(
         )
     else:
         lines.append(f"- **环比**：未计算（{q.get('reason', '样本不足')}）。")
+    if period_compare and period_compare.get("available"):
+        lines.append(f"- **周期对比**：{period_compare.get('verdict_text', '')}")
     lines.append(f"- **异常预警**：{trend.get('anomaly_note', '未检测到显著异常')}。")
     eff = k["efficiency"]
     lines.append(

@@ -83,6 +83,37 @@ def read_csv_bytes(data: bytes) -> pd.DataFrame:
     return df
 
 
+def read_excel_bytes(data: bytes) -> pd.DataFrame:
+    """解析上传的 Excel(.xlsx) 第一个工作表；第一行作为表头，列名去首尾空白。"""
+    if not data:
+        raise CleaningError("文件内容为空，请重新选择 Excel 文件。")
+    try:
+        df = pd.read_excel(io.BytesIO(data), sheet_name=0, dtype=object, engine="openpyxl")
+    except ImportError as err:
+        raise CleaningError("缺少 openpyxl 依赖，无法解析 Excel；请改用 CSV 或安装 requirements.txt 依赖。") from err
+    except Exception as err:  # noqa: BLE001 - 第三方解析异常统一转中文提示
+        raise CleaningError("Excel 解析失败，请确认是有效的 .xlsx 文件且第一行为表头。") from err
+    if df is None or df.empty:
+        raise CleaningError("Excel 中没有数据行，请检查后重新上传。")
+    df.columns = [str(c).strip() for c in df.columns]
+    return df
+
+
+def text_to_dataframe(text: str) -> pd.DataFrame:
+    """把「每行一条评论」的粘贴文本转成评论表（自动生成评论ID，内容列名可被字段映射识别）。"""
+    raw = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
+    if not raw.strip():
+        raise CleaningError("粘贴内容为空，请每行粘贴一条评论后重试。")
+    lines = [line.strip() for line in raw.split("\n") if line.strip()]
+    if not lines:
+        raise CleaningError("粘贴内容中没有有效评论行，请检查后重试。")
+    if len(lines) > 5000:
+        raise CleaningError("粘贴文本超过 5000 行，请改用 CSV / Excel 文件上传。")
+    return pd.DataFrame(
+        [{"评论ID": f"P{i:04d}", "评论内容": line} for i, line in enumerate(lines, start=1)]
+    )
+
+
 def guess_mapping(columns: list[str]) -> dict[str, str]:
     """根据列名猜字段映射；猜不到返回 NO_COLUMN，由用户手动选择。"""
     lowered = {str(c).strip().lower(): str(c) for c in columns}

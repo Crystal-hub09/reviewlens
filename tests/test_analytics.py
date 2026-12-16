@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from analytics import analyze, format_seconds, load_demo_result
+from analytics import (
+    analyze,
+    compare_periods,
+    default_compare_ranges,
+    filter_payload,
+    format_seconds,
+    load_demo_result,
+    match_keyword,
+    payload_date_bounds,
+)
 from cleaning import clean_reviews, load_demo_reviews
 
 DEMO_MAPPING = {"content": "content", "date": "date", "rating": "rating", "likes": "likes", "review_id": "review_id"}
@@ -283,3 +293,136 @@ def test_app_weekly_report_and_markdown_export_work():
     assert any("整体口碑概况" in m.value for m in at.markdown)
     labels = [d.label for d in at.get("download_button")]
     assert "下载完整 Markdown 报告" in labels
+
+
+def test_filter_payload_keyword_multi_token_and_sentiment():
+    payload = load_demo_result("movie")
+    assert len(filter_payload(payload, sentiment_label="负向")["reviews"]) == 17
+    token = "节奏"
+    hits = filter_payload(payload, keyword=token)
+    expected_ids = {str(r["review_id"]) for r in payload["reviews"] if match_keyword(str(r["content"]), token)}
+    assert expected_ids and expected_ids < {str(r["review_id"]) for r in payload["reviews"]}
+    assert {str(r["review_id"]) for r in hits["reviews"]} == expected_ids
+    assert all(str(a["review_id"]) in expected_ids for a in hits["aspects"])
+
+    # 多关键词空格分隔 = 同时包含（AND）
+    and_hits = filter_payload(payload, keyword="节奏 紧凑")
+    assert and_hits["reviews"]
+    assert all("节奏" in r["content"] and "紧凑" in r["content"] for r in and_hits["reviews"])
+
+    # 关键词 + 情感叠加
+    combined = filter_payload(payload, sentiment_label="负向", keyword=token)
+    assert combined["reviews"]
+    assert all(r["overall_sentiment"] == "negative" and token in r["content"] for r in combined["reviews"])
+
+    # 无命中返回空评论与空 aspects，且大小写不敏感
+    none = filter_payload(payload, keyword="绝对不存在的词xyz")
+    assert none["reviews"] == [] and none["aspects"] == []
+    assert match_keyword("Great Quality", "great quality") and match_keyword("Great Quality", "QUALITY")
+    assert not match_keyword("Great", "xyz")
+
+
+def test_filter_payload_date_range_normalized_and_combined():
+    payload = load_demo_result("movie")
+    dates = sorted({str(r["date"]) for r in payload["reviews"] if r.get("date")})
+    bounds = payload_date_bounds(payload)
+    assert bounds == (date.fromisoformat(dates[0]), date.fromisoformat(dates[-1]))
+    subset = filter_payload(payload, date_range=(dates[0], dates[0]))
+    assert subset["reviews"] and all(r["date"] == dates[0] for r in subset["reviews"])
+    kept_ids = {str(r["review_id"]) for r in subset["reviews"]}
+    assert all(str(a["review_id"]) in kept_ids for a in subset["aspects"])
+    # 起止反序也会自动归一
+    swapped = filter_payload(payload, date_range=(dates[2], dates[0]))
+    assert len(swapped["reviews"]) == sum(1 for r in payload["reviews"] if dates[0] <= str(r.get("date")) <= dates[2])
+    # 非法日期范围视为未启用
+    bad = filter_payload(payload, date_range=("bad", "2026-12-01"))
+    assert len(bad["reviews"]) == 66
+    # 日期 + 情感 + 关键词叠加
+    combo = filter_payload(payload, sentiment_label="正向", date_range=(dates[0], dates[3]), keyword="节奏")
+    for r in combo["reviews"]:
+        assert r["overall_sentiment"] == "positive"
+        assert dates[0] <= str(r["date"]) <= dates[3]
+        assert "节奏" in r["content"]
+
+
+def test_compare_periods_verdict_and_theme_deltas():
+    payload = load_demo_result("movie")
+    ranges = default_compare_ranges(payload)
+    assert ranges is not None
+    assert ranges["current"][0] > ranges["base"][1]  # 默认当前期紧接基准期之后
+    cmp = compare_periods(payload, ranges["base"], ranges["current"])
+    assert cmp["available"] is True
+    assert cmp["base"]["n"] > 0 and cmp["current"]["n"] > 0
+    assert cmp["base"]["n"] + cmp["current"]["n"] <= 66
+    assert cmp["delta_good_pp"] == round(cmp["current"]["good_rate"] - cmp["base"]["good_rate"], 1)
+    assert cmp["delta_neg_pp"] == round(cmp["current"]["neg_rate"] - cmp["base"]["neg_rate"], 1)
+    assert cmp["verdict"] in ("改善", "走弱", "基本持平")
+    assert cmp["verdict"] in cmp["verdict_text"] and "当前期" in cmp["verdict_text"]
+    assert all(r["delta_negative"] > 0 for r in cmp["top_worsen"])
+    assert all(r["delta_negative"] < 0 for r in cmp["top_improve"])
+    # 二分类口径：好评 = 正向 + 中性
+    two = compare_periods(payload, ranges["base"], ranges["current"], sentiment_mode="two")
+    assert two["current"]["good_count"] == two["current"]["positive"] + two["current"]["neutral"]
+    assert two["current"]["good_rate"] >= cmp["current"]["good_rate"]
+    # 空区间 / 非法参数
+    empty = compare_periods(payload, ("2025-01-01", "2025-01-02"), ("2026-12-01", "2026-12-07"))
+    assert empty["available"] is False and "没有评论数据" in empty["reason"]
+    assert compare_periods(payload, None, ranges["current"])["available"] is False
+
+
+def test_app_keyword_search_links_scope_and_highlights():
+    payload = load_demo_result("movie")
+    expected = sum(1 for r in payload["reviews"] if match_keyword(str(r["content"]), "节奏"))
+    assert 0 < expected < 66
+    at = _app()
+    at.get_by_key("dash_keyword").set_value("节奏").run()
+    assert len(at.exception) == 0
+    md = " ".join(m.value for m in at.markdown)
+    assert f"命中 <b>{expected}</b> / 66 条" in md
+    assert [b.label for b in at.button if b.key == "chip_remove_keyword"] == ["关键词：节奏 ✕"]
+    assert '<mark class="rl-kw">节奏</mark>' in md
+
+    # 多关键词无命中 → 空状态；清除后恢复
+    at.get_by_key("dash_keyword").set_value("节奏 不存在的词xyz").run()
+    assert len(at.exception) == 0
+    md = " ".join(m.value for m in at.markdown)
+    assert "当前筛选条件下没有命中评论" in md
+    assert any(b.key == "empty_clear_all" for b in at.button)
+    at.get_by_key("empty_clear_all").click().run()
+    assert len(at.exception) == 0
+    assert at.get_by_key("dash_keyword").value == ""
+    md = " ".join(m.value for m in at.markdown)
+    assert "命中 <b>66</b> / 66 条" in md
+
+    # 筛选标签单独移除关键词
+    at.get_by_key("dash_keyword").set_value("节奏").run()
+    at.get_by_key("chip_remove_keyword").click().run()
+    assert len(at.exception) == 0
+    assert at.get_by_key("dash_keyword").value == ""
+    md = " ".join(m.value for m in at.markdown)
+    assert "命中 <b>66</b> / 66 条" in md
+
+
+def test_app_date_range_filter_and_period_compare():
+    payload = load_demo_result("movie")
+    dates = sorted({str(r["date"]) for r in payload["reviews"] if r.get("date")})
+    d0, d2 = date.fromisoformat(dates[0]), date.fromisoformat(dates[2])
+    expected = sum(1 for r in payload["reviews"] if dates[0] <= str(r.get("date")) <= dates[2])
+    at = _app()
+    md = " ".join(m.value for m in at.markdown)
+    assert "周期对比" in md and "口碑" in md
+    assert [d.label for d in at.get("date_input")] == ["时间范围", "当前期", "基准期"]
+
+    at.get_by_key("dash_date_range").set_value((d0, d2)).run()
+    assert len(at.exception) == 0
+    md = " ".join(m.value for m in at.markdown)
+    assert f"命中 <b>{expected}</b> / 66 条" in md
+    chip_labels = [b.label for b in at.button if b.key == "chip_remove_date"]
+    assert len(chip_labels) == 1 and chip_labels[0].startswith("时间：") and chip_labels[0].endswith("✕")
+    assert any("当前筛选口径" in c.value for c in at.caption)
+
+    at.get_by_key("chip_remove_date").click().run()
+    assert len(at.exception) == 0
+    md = " ".join(m.value for m in at.markdown)
+    assert "命中 <b>66</b> / 66 条" in md
+    assert not [b for b in at.button if b.key == "chip_remove_date"]

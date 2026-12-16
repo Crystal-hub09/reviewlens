@@ -4,8 +4,8 @@
   python scripts/capture_assets.py --url http://localhost:8512 --mode all
 
 输出：
-  docs/images/01-dashboard.png ... 12-actions-report.png   （1440×900 静帧）
-  docs/video/reviewlens-demo.mp4                             （1280×720，约 80 秒，带中文字幕条）
+  docs/images/01-dashboard.png ... 21-paste-import.png     （1440×900 静帧）
+  docs/video/reviewlens-demo.mp4                             （1280×720，约 85 秒，带中文字幕条）
 
 依赖（仅生成素材时需要，运行项目本身不需要）：
   pip install playwright imageio-ffmpeg -i https://mirrors.cloud.tencent.com/pypi/simple
@@ -129,8 +129,8 @@ def wheel_to(pg: Page, target_y: int, duration_ms: int = 2400, steps: int = 30) 
 
 def click_nav(pg: Page, name: str) -> None:
     """点击主区横向导航（核心看板 / 数据与标签 / 溯源质检 / AI 行动中心）。"""
-    pg.locator('[data-testid="stRadio"]').nth(1).get_by_text(name, exact=True).click()
-    pg.wait_for_timeout(2400)
+    pg.locator(".st-key-nav").get_by_text(name, exact=True).click()
+    pg.wait_for_timeout(2300)
     scroll_top(pg, 0)
 
 
@@ -212,21 +212,70 @@ def switch_scenario(pg: Page, name: str, expect: str | None = None) -> bool:
 
 
 
+def _text_target_y(pg: Page, text: str, offset: int = 130):
+    return pg.evaluate(
+        """([t, off]) => {
+            const m = document.querySelector('[data-testid="stMain"]');
+            if (!m) return null;
+            const nodes = [...m.querySelectorAll('h1,h2,h3,h4,h5,p,span')];
+            let el = nodes.find(e => (e.textContent || '').trim().startsWith(t));
+            if (!el) el = nodes.find(e => (e.textContent || '').trim().includes(t));
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return Math.max(0, m.scrollTop + r.top - off);
+        }""",
+        [text, offset],
+    )
+
+
+def _sel_target_y(pg: Page, selector: str, offset: int = 130):
+    return pg.evaluate(
+        """([sel, off]) => {
+            const m = document.querySelector('[data-testid="stMain"]');
+            const el = document.querySelector(sel);
+            if (!el || !m) return null;
+            const r = el.getBoundingClientRect();
+            return Math.max(0, m.scrollTop + r.top - off);
+        }""",
+        [selector, offset],
+    )
+
+
 def scroll_text_to_top(pg: Page, text: str, offset: int = 130) -> bool:
     """把包含 text 的元素滚动到视口顶部附近（避免标题紧贴边缘）。"""
-    try:
-        loc = pg.get_by_text(text, exact=False).first
-        loc.evaluate("el => el.scrollIntoView({block: 'start'})")
-        pg.wait_for_timeout(350)
-        pg.evaluate(
-            "(o) => { const m = document.querySelector('[data-testid=\"stMain\"]'); if (m) m.scrollTop = Math.max(0, m.scrollTop - o); }",
-            offset,
-        )
-        pg.wait_for_timeout(300)
-        return True
-    except Exception as exc:  # noqa: BLE001
-        print(f"  [warn] 定位「{text}」失败：{str(exc)[:100]}")
+    y = _text_target_y(pg, text, offset)
+    if y is None:
+        print(f"  [warn] 定位「{text}」失败")
         return False
+    scroll_top(pg, int(y))
+    return True
+
+
+def scroll_sel_to_top(pg: Page, selector: str, offset: int = 130) -> bool:
+    y = _sel_target_y(pg, selector, offset)
+    if y is None:
+        print(f"  [warn] 定位 {selector} 失败")
+        return False
+    scroll_top(pg, int(y))
+    return True
+
+
+def wheel_to_text(pg: Page, text: str, offset: int = 130, duration_ms: int = 1400, steps: int = 24) -> bool:
+    y = _text_target_y(pg, text, offset)
+    if y is None:
+        print(f"  [warn] 平滑定位「{text}」失败")
+        return False
+    wheel_to(pg, int(y), duration_ms, steps)
+    return True
+
+
+def wheel_to_sel(pg: Page, selector: str, offset: int = 130, duration_ms: int = 1400, steps: int = 24) -> bool:
+    y = _sel_target_y(pg, selector, offset)
+    if y is None:
+        print(f"  [warn] 平滑定位 {selector} 失败")
+        return False
+    wheel_to(pg, int(y), duration_ms, steps)
+    return True
 
 
 def caption(pg: Page, text: str) -> None:
@@ -254,7 +303,7 @@ def capture_screenshots(url: str) -> None:
         scroll_top(pg, 0)
         shot("01-dashboard.png")
 
-        scroll_top(pg, 860)
+        scroll_text_to_top(pg, "情感占比", offset=45)
         shot("02-dashboard-charts.png")
 
         # 全页长图：Streamlit 主区内部滚动，full_page 截不到，改为临时放大视口
@@ -267,27 +316,46 @@ def capture_screenshots(url: str) -> None:
         pg.set_viewport_size({"width": 1440, "height": 900})
         pg.wait_for_timeout(1000)
 
-        scroll_top(pg, 2350)
+        scroll_text_to_top(pg, "原文依据（按主题查看）", offset=50)
         shot("04-drilldown.png")
 
         # 15 全局筛选联动：点击环形图「负向」图例 → 命中计数与筛选标签、图表与表格同步
         scroll_top(pg, 0)
         pg.locator('.st-key-pie_leg_negative button').first.click()
         pg.wait_for_timeout(2400)
-        scroll_top(pg, 560)
+        scroll_sel_to_top(pg, ".st-key-dash_filter_card", 150)
         shot("15-dashboard-filtered.png")
 
         # 16 表格交互：清除筛选 → 按负面数排序 → 首行内联展开原文片段
         pg.locator('.st-key-chip_clear_all button').first.click()
-        pg.wait_for_timeout(2200)
-        scroll_top(pg, 1730)
+        pg.wait_for_timeout(2300)
+        scroll_text_to_top(pg, "高频观点摘要", 95)
         pg.wait_for_timeout(500)
         pg.locator('#rl-summary-table button.rl-sort[data-sort="negative"]').click()
         pg.wait_for_timeout(500)
         pg.locator('#rl-summary-table tr.rl-row-main').first.click()
         pg.wait_for_timeout(700)
-        scroll_top(pg, 1730)
+        scroll_text_to_top(pg, "高频观点摘要", 50)
         shot("16-summary-table-interaction.png")
+
+        # 17-18 关键词搜索：筛选条命中 + 原文蓝色高亮
+        scroll_sel_to_top(pg, ".st-key-dash_filter_card", 155)
+        inp = pg.locator(".st-key-dash_keyword input")
+        inp.fill("节奏")
+        inp.press("Enter")
+        pg.wait_for_timeout(3000)
+        scroll_sel_to_top(pg, ".st-key-dash_filter_card", 155)
+        hit_txt = pg.locator(".rl-filter-count").inner_text()
+        print(f"  keyword hit: {hit_txt!r}, marks={pg.locator('mark.rl-kw').count()}")
+        shot("17-keyword-search.png")
+        scroll_text_to_top(pg, "原文依据（按主题查看）", 50)
+        shot("18-keyword-highlight.png")
+        pg.locator(".st-key-chip_remove_keyword button").first.click()
+        pg.wait_for_timeout(2400)
+
+        # 19 周期对比：当前期 vs 基准期（默认最近 7 天 vs 前 7 天）
+        scroll_sel_to_top(pg, ".st-key-sec_compare", 12)
+        shot("19-period-compare.png")
 
         # 05-07 数据与标签
         click_nav(pg, "数据与标签")
@@ -303,17 +371,33 @@ def capture_screenshots(url: str) -> None:
 
         # 08-10 溯源质检
         click_nav(pg, "溯源质检")
+        scroll_top(pg, 0)
         shot("08-quality-eval.png")
 
         click_expander(pg, "混淆矩阵（行 = 人工标注，列 = AI 判定）")
         click_expander(pg, "抽检对比样例")
         pg.wait_for_timeout(600)
-        scroll_text_to_top(pg, "质量校验", offset=120)
+        scroll_text_to_top(pg, "质量校验", 50)
         pg.wait_for_timeout(400)
         shot("09-confusion-sample.png")
 
-        scroll_top(pg, 1560)
+        scroll_text_to_top(pg, "现场抽标（随机 20 条", 50)
         shot("10-live-label.png")
+
+        # 20 人工校准：保存一条低置信评论的校准 → 已校准提示 + JSONL 导出按钮 → 撤销恢复
+        scroll_text_to_top(pg, "人工校准（修正 AI 误判", 50)
+        pg.locator('[class*="st-key-calib_sent_"]').get_by_text("负向", exact=True).first.click()
+        pg.wait_for_timeout(500)
+        pg.locator('[class*="st-key-calib_save_"] button').first.click()
+        pg.wait_for_timeout(2800)
+        scroll_text_to_top(pg, "人工校准（修正 AI 误判", 50)
+        pg.wait_for_timeout(500)
+        body = pg.locator('[data-testid="stMain"]').inner_text()
+        print("  calibration saved:", "已校准 1 条" in body, "| JSONL:", "导出校准样本 JSONL" in body)
+        shot("20-manual-calibration.png")
+        pg.locator('[class*="st-key-calib_reset_"] button').first.click()
+        pg.wait_for_timeout(2500)
+        print("  calibration revoked:", "已校准 1 条" not in pg.locator('[data-testid="stMain"]').inner_text())
 
         # 11-14 AI 行动中心
         click_nav(pg, "AI 行动中心")
@@ -337,6 +421,18 @@ def capture_screenshots(url: str) -> None:
         click_expander(pg, "预览报告（Markdown 渲染）", settle_ms=800)
         scroll_text_to_top(pg, "完整报告导出", offset=150)
         shot("14-report-preview.png")
+
+        # 21 数据接入扩展：粘贴评论文本快速试跑（每行一条，自动编号与字段映射）
+        click_nav(pg, "数据与标签")
+        pg.get_by_text("没有文件？直接粘贴评论文本", exact=False).first.click()
+        pg.wait_for_timeout(800)
+        ta = pg.locator(".st-key-paste_text textarea")
+        ta.fill("节奏紧凑，演员在线，推荐。\n剧情逻辑混乱，结尾太仓促了。\n画面很美，但节奏偏慢。")
+        pg.locator(".st-key-btn_import_paste button").first.click()
+        pg.wait_for_timeout(3000)
+        body = pg.locator('[data-testid="stMain"]').inner_text()
+        print("  paste import:", "当前数据：粘贴文本，共 3 行" in body)
+        shot("21-paste-import.png")
 
         browser.close()
 
@@ -371,106 +467,134 @@ def capture_video(url: str, keep_raw: bool = False) -> Path:
             pg.wait_for_timeout(hold_ms)
 
         # 0–2s 标题
-        cap("ReviewLens · 口碑透镜 —— AI 用户口碑评论洞察工作台（Python + Streamlit + LLM API + SQLite）", 1600)
+        cap("ReviewLens · 口碑透镜 —— AI 用户口碑评论洞察工作台（Python + Streamlit + LLM API + SQLite）", 1400)
         # 看板总览
-        cap("首屏核心看板：可点击 KPI 卡片 / 全局筛选条 / 环比与异常预警 / 四张交互图（示例预计算，秒开）", 400)
-        wheel_to(pg, 660, 1800)
-        pg.wait_for_timeout(700)
+        cap("首屏核心看板：可点击 KPI 卡片 / 全局筛选条（情感 · 主题 · 关键词 · 时间）/ 环比与异常预警 / 四张交互图", 400)
+        wheel_to(pg, 660, 1600)
+        pg.wait_for_timeout(600)
+
+        # 关键词搜索：过滤 + 蓝色高亮
+        cap("全文关键词搜索：输入「节奏」，多词用空格分隔（同时包含）；命中条数与筛选标签即时显示", 450)
+        kw_inp = pg.locator(".st-key-dash_keyword input")
+        kw_inp.fill("节奏")
+        kw_inp.press("Enter")
+        pg.wait_for_timeout(2600)
+        cap("命中 5 / 66 条：主题排行、负面痛点、摘要表与原文同步过滤，图表标注「当前筛选口径」", 1100)
+        wheel_to_text(pg, "原文依据（按主题查看）", offset=110, duration_ms=1400, steps=22)
+        pg.wait_for_timeout(300)
+        cap("原文中搜索词蓝色高亮、主题证据黄色高亮；可与主题页签、情感筛选叠加过滤", 1050)
+        wheel_to_sel(pg, ".st-key-dash_filter_card", offset=170, duration_ms=1000, steps=16)
+        pg.wait_for_timeout(200)
+        pg.locator(".st-key-chip_remove_keyword button").first.click()
+        pg.wait_for_timeout(2200)
+        cap("点筛选标签的 × 或「清除全部」即可恢复：筛选只是视图联动，不重跑抽取", 750)
+        pg.wait_for_timeout(300)
 
         # 全局筛选联动：环形图图例 → 过滤全页
-        cap("点击环形图「负向」图例 → 全局筛选情感：命中计数、主题排行、痛点、摘要表与原文同步过滤", 500)
+        cap("点击环形图「负向」图例 → 全局筛选情感：命中 17 / 66，主题排行、痛点、摘要表与原文同步过滤", 450)
         pg.locator('.st-key-pie_leg_negative button').first.click()
         pg.wait_for_timeout(2200)
         scroll_text_to_top(pg, "高频观点摘要", offset=130)
-        pg.wait_for_timeout(700)
-        cap("命中 17 / 66 条：筛选标签实时显示，可单个或一键清除；情感占比与趋势保持全量口径并注明", 1000)
+        pg.wait_for_timeout(600)
+        cap("筛选标签可单个移除或一键清除；情感占比与趋势保持全量口径并在图注中注明", 950)
         pg.locator('.st-key-chip_clear_all button').first.click()
         pg.wait_for_timeout(300)
-        cap("点击「清除全部」恢复 66 / 66 条：筛选只是视图联动，不重跑抽取、不改原始结果", 1000)
-        pg.wait_for_timeout(800)
+        cap("清除后恢复 66 / 66 条", 750)
+        pg.wait_for_timeout(450)
 
         # KPI 卡片点击：平滑滚动 + 高亮
         scroll_top(pg, 0)
-        pg.wait_for_timeout(400)
-        cap("点击 KPI 卡片：平滑滚动到对应模块并高亮（高频主题 TOP1 → 主题提及量排行）", 600)
+        pg.wait_for_timeout(300)
+        cap("点击 KPI 卡片：平滑滚动到对应模块并高亮（高频主题 TOP1 → 主题提及量排行）", 500)
         pg.locator('.rl-kpi[data-scroll="sec_themes"]').click()
-        pg.wait_for_timeout(1700)
+        pg.wait_for_timeout(1400)
+
+        # 周期对比：当前期 vs 基准期
+        wheel_to_text(pg, "周期对比", offset=110, duration_ms=1100, steps=18)
+        pg.wait_for_timeout(200)
+        cap("周期对比：设当前期与基准期，自动判定口碑走弱 / 改善 / 持平，列出负面增加与减少主题，并写入报告", 1400)
 
         # 摘要表交互：排序 / 行内展开
+        wheel_to_text(pg, "高频观点摘要", offset=110, duration_ms=800, steps=12)
+        pg.wait_for_timeout(200)
         cap("高频观点摘要表：表头点击排序、拖拽列宽、点击行内联展开原文片段与证据高亮", 450)
-        scroll_text_to_top(pg, "高频观点摘要", offset=120)
-        pg.wait_for_timeout(500)
         pg.locator('#rl-summary-table tr.rl-row-main').first.click()
-        pg.wait_for_timeout(1200)
+        pg.wait_for_timeout(1050)
 
         # 原文依据：主题 Tab + 复制 + 分页
-        cap("原文依据：横向主题 Tab 直接切换，逐条评论分页浏览并支持一键复制原文", 450)
-        wheel_to(pg, scroll_height(pg), 1900)
-        pg.wait_for_timeout(1200)
+        cap("原文依据：横向主题 Tab 切换，逐条评论分页浏览并支持一键复制原文", 350)
+        wheel_to(pg, scroll_height(pg), 1650)
+        pg.wait_for_timeout(850)
 
-        # 场景预设
-        cap("场景预设：影视短评 / 电商商品评论 / APP 用户反馈，切换即换提示词模板与示例数据", 400)
-        wheel_to(pg, 0, 1000)
-        scroll_top(pg, 0)
-        pg.wait_for_timeout(250)
-        counts = _demo_counts()
-        ok = switch_scenario(pg, "电商商品评论", expect=f"{counts['ecommerce']} 条")
-        if ok:
-            cap(f"已切到「电商商品评论」：{counts['ecommerce']} 条评论，看板与评测口径自动重算", 1200)
-        switch_scenario(pg, "影视短评", expect=f"{counts['movie']} 条")
-        cap(f"已切回「影视短评」：{counts['movie']} 条评论；场景预设决定提示词模板、标签体系与示例数据", 1000)
-        pg.wait_for_timeout(250)
-
-        # 数据与标签
-        cap("数据与标签：CSV 上传 / 字段映射 / 清洗报告 / 固定标签体系（43 个标签，保证跨期口径一致）", 400)
+        # 数据与标签：CSV / Excel 上传 + 粘贴文本
+        cap("数据与标签：支持 CSV / Excel 上传，也可以直接粘贴评论文本每行一条试跑；固定标签体系保证跨期口径一致", 400)
         click_nav(pg, "数据与标签")
-        pg.wait_for_timeout(800)
-        wheel_to(pg, 640, 1600)
-        pg.wait_for_timeout(900)
-        click_expander(pg, "查看当前场景的标签体系", settle_ms=700)
-        wheel_to(pg, scroll_height(pg), 1500)
-        pg.wait_for_timeout(1000)
+        pg.wait_for_timeout(550)
+        wheel_to_text(pg, "没有文件？直接粘贴评论文本", offset=250, duration_ms=1200, steps=20)
+        pg.wait_for_timeout(200)
+        pg.get_by_text("没有文件？直接粘贴评论文本", exact=False).first.click()
+        pg.wait_for_timeout(550)
+        ta = pg.locator(".st-key-paste_text textarea")
+        ta.fill("节奏紧凑，演员在线，推荐。\n剧情逻辑混乱，结尾太仓促了。\n画面很美，但节奏偏慢。")
+        pg.wait_for_timeout(450)
+        cap("没有现成 CSV？直接粘贴文本（每行一条，自动编号 P0001…）并映射字段，快速试跑", 950)
+        pg.get_by_text("没有文件？直接粘贴评论文本", exact=False).first.click()
+        pg.wait_for_timeout(400)
 
         # 开始分析（规则降级即时完成）
         cap("点击「开始分析」：每 20 条一批 → Pydantic 校验 → 单条重试 1 次 → 失败跳过；无 Key 自动规则降级", 400)
-        click_button(pg, "开始分析", settle_ms=2600)
-        pg.wait_for_timeout(700)
+        click_button(pg, "开始分析", settle_ms=2400)
+        pg.wait_for_timeout(550)
 
         # 溯源质检
         cap("溯源质检：60 条人工标注评测集 → 情感一致率 96.7% / 主题完全一致率 78.3% / 主题命中率 97.1%", 400)
         click_nav(pg, "溯源质检")
-        pg.wait_for_timeout(900)
-        wheel_to(pg, 700, 1700)
-        pg.wait_for_timeout(600)
-        click_expander(pg, "混淆矩阵（行 = 人工标注，列 = AI 判定）", settle_ms=650)
-        click_expander(pg, "抽检对比样例", settle_ms=650)
-        wheel_to(pg, 1280, 1700)
-        pg.wait_for_timeout(800)
-        cap("混淆矩阵 + 抽检对比样例：每条不一致都能看到原文；还可在「现场抽标」中实时计算一致率", 400)
-        wheel_to(pg, 1900, 1200)
-        pg.wait_for_timeout(700)
+        pg.wait_for_timeout(550)
+        scroll_text_to_top(pg, "质量校验", offset=110)
+        pg.wait_for_timeout(300)
+        click_expander(pg, "混淆矩阵（行 = 人工标注，列 = AI 判定）", settle_ms=550)
+        click_expander(pg, "抽检对比样例", settle_ms=550)
+        wheel_to_text(pg, "混淆矩阵（行 = 人工标注，列 = AI 判定）", offset=150, duration_ms=1000, steps=16)
+        pg.wait_for_timeout(300)
+        cap("混淆矩阵 + 抽检对比样例：每条不一致都能看到原文；现场抽标 20 条可实时计算一致率", 1050)
+
+        # 人工校准：修正误判 → 全局重算 → 导出 JSONL → 撤销恢复
+        wheel_to_text(pg, "人工校准（修正 AI 误判", offset=110, duration_ms=1050, steps=16)
+        pg.wait_for_timeout(250)
+        cap("人工校准：修正单条 AI 误判的情感 / 主题，保存后 KPI、图表、摘要与原文全局重算并持久化", 1050)
+        pg.locator('[class*="st-key-calib_sent_"]').get_by_text("负向", exact=True).first.click()
+        pg.wait_for_timeout(400)
+        pg.locator('[class*="st-key-calib_save_"] button').first.click()
+        pg.wait_for_timeout(2500)
+        scroll_text_to_top(pg, "人工校准（修正 AI 误判", offset=110)
+        pg.wait_for_timeout(300)
+        cap("已保存校准，可导出校准样本 JSONL（原文 + AI 判定 + 人工判定）作为 Few-Shot 反馈样本", 1150)
+        pg.locator('[class*="st-key-calib_reset_"] button').first.click()
+        pg.wait_for_timeout(2200)
+        cap("撤销校准立即恢复原始 AI 结果：人工复核形成闭环，不修改原始抽取记录", 750)
+        pg.wait_for_timeout(200)
 
         # AI 行动中心
         cap("AI 行动中心：一键生成口碑周报（数字全部由代码算好，LLM 只负责写结论，禁止编造）", 400)
         click_nav(pg, "AI 行动中心")
-        pg.wait_for_timeout(800)
-        click_button(pg, "一键生成口碑周报", settle_ms=1700)
-        pg.wait_for_timeout(300)
+        pg.wait_for_timeout(600)
+        click_button(pg, "一键生成口碑周报", settle_ms=1600)
+        pg.wait_for_timeout(200)
         scroll_text_to_top(pg, "整体口碑概况", offset=120)
-        pg.wait_for_timeout(1800)
+        pg.wait_for_timeout(1300)
 
         # 任务清单与话术
-        cap("改进任务清单按 priority_score 排序；再按痛点主题一键生成客服话术 / 需求描述 / 安抚文案", 400)
-        wheel_to(pg, 1150, 1500)
-        pg.wait_for_timeout(800)
-        click_button(pg, "生成客服统一回复话术", settle_ms=1300)
-        pg.wait_for_timeout(700)
+        cap("改进任务清单按 priority_score 排序，状态可改并落库；再按痛点主题一键生成客服话术 / 需求描述 / 安抚文案", 400)
+        wheel_to(pg, 1150, 1200)
+        pg.wait_for_timeout(450)
+        click_button(pg, "生成客服统一回复话术", settle_ms=1100)
+        pg.wait_for_timeout(450)
 
         # 导出与片尾
-        cap("导出完整 Markdown 报告（看板结论 + 行动中心 + 数据附录），支持一键复制与 CSV 下载", 400)
-        wheel_to(pg, scroll_height(pg), 1700)
-        pg.wait_for_timeout(1400)
-        cap("ReviewLens · 可本地运行，也可一键部署 Streamlit Cloud —— 每个数字可回溯，每一步 AI 输出可校验", 1900)
+        cap("导出完整 Markdown 报告（看板结论 + 周期对比 + 行动中心 + 数据附录），以及评论 / 任务 / 校准样本", 400)
+        wheel_to(pg, scroll_height(pg), 1450)
+        pg.wait_for_timeout(1000)
+        cap("ReviewLens · 可本地运行，也可一键部署 Streamlit Cloud —— 每个数字可回溯，每一步 AI 输出可校验", 1700)
 
         t_end = time.time()
         video = pg.video

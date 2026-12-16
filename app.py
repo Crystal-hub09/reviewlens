@@ -11,11 +11,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import traceback
 from collections import defaultdict
-from datetime import datetime
+from datetime import date, datetime
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -25,12 +26,22 @@ from plotly.subplots import make_subplots
 import ui
 
 from analytics import (
+    ALL_TOPICS,
     LOW_CONFIDENCE_THRESHOLD,
+    SENTI_ALL,
+    SENTI_LABEL_TO_KEYS,
     analyze,
+    compare_periods,
+    default_compare_ranges,
+    filter_payload,
     format_seconds,
+    keyword_tokens,
     load_demo_result,
     norm_sentiment_mode,
+    normalize_date_range,
+    payload_date_bounds,
 )
+from calibration import apply_calibrations, calibration_jsonl, calibration_samples
 from cleaning import (
     NO_COLUMN,
     CleaningError,
@@ -38,7 +49,9 @@ from cleaning import (
     guess_mapping,
     load_demo_reviews,
     read_csv_bytes,
+    read_excel_bytes,
     report_steps,
+    text_to_dataframe,
 )
 from config import (
     PROMPT_VERSION,
@@ -117,18 +130,11 @@ OUTPUT_KEYS = [
     "_analysis",
     "_analysis_key",
     "_scoped_analysis",
+    "_calibrated_payload",
+    "_dash_export_cache",
 ]
 
-ALL_TOPICS = "全部主题"
-SENTI_ALL = "全部"
 DRILL_PAGE_SIZE = 6
-SENTI_LABEL_TO_KEYS = {
-    "正向": ("positive",),
-    "中性": ("neutral",),
-    "负向": ("negative",),
-    "好评": ("positive", "neutral"),
-    "差评": ("negative",),
-}
 
 
 # ---------------------------------------------------------------------------
@@ -192,13 +198,16 @@ def _load_demo(scenario_key: str) -> None:
 
 
 def _reset_dash_filters() -> None:
-    """切换数据 / 重跑分析时清空看板全局筛选与下钻页签状态。"""
+    """切换数据 / 重跑分析时清空看板全局筛选（含关键词 / 时间 / 周期对比）与下钻页签状态。"""
     st.session_state["dash_sentiment"] = SENTI_ALL
     st.session_state["dash_topic"] = ALL_TOPICS
+    st.session_state["dash_keyword"] = ""
     for key in list(st.session_state.keys()):
         skey = str(key)
         if skey.startswith(("drill_tabs", "drill_page_", "_dash_pending_")):
             st.session_state.pop(key, None)
+    for key in ("dash_date_range", "cmp_cur", "cmp_base", "_calib_sig"):
+        st.session_state.pop(key, None)
 
 
 def _on_scenario_change() -> None:
@@ -220,20 +229,43 @@ def _init_state() -> None:
     st.session_state.scenario_key = DEFAULT_SCENARIO
     st.session_state.dash_sentiment = SENTI_ALL
     st.session_state.dash_topic = ALL_TOPICS
+    st.session_state.dash_keyword = ""
     _load_demo(DEFAULT_SCENARIO)
 
 
 _init_state()
 
 
+def _effective_payload() -> dict | None:
+    """把人工校准叠加到当前结果上（按 run_id 读取 SQLite；无校准时直接返回原始 payload）。"""
+    base = st.session_state.get("result_payload")
+    if not base:
+        return None
+    run_id = str(base.get("meta", {}).get("run_id", ""))
+    calibrations = _storage().get_calibrations(run_id)
+    if not calibrations:
+        st.session_state["_calib_sig"] = ""
+        return base
+    raw = json.dumps(calibrations, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")
+    sig = hashlib.sha1(raw).hexdigest()[:10]
+    st.session_state["_calib_sig"] = sig
+    cache_key = f"{run_id}:{sig}"
+    cache = st.session_state.get("_calibrated_payload")
+    if isinstance(cache, dict) and cache.get("key") == cache_key:
+        return cache["payload"]
+    effective = apply_calibrations(base, calibrations)
+    st.session_state["_calibrated_payload"] = {"key": cache_key, "payload": effective}
+    return effective
+
+
 def _get_analysis() -> dict | None:
-    """从当前 payload 计算看板指标（带会话内缓存，参数变化自动重算，不调 LLM）。"""
-    payload = st.session_state.get("result_payload")
+    """从当前 payload（叠加人工校准）计算看板指标（带会话内缓存，参数 / 校准变化自动重算）。"""
+    payload = _effective_payload()
     if not payload:
         return None
     mode = norm_sentiment_mode(st.session_state.sentiment_mode)
     top_n = int(st.session_state.top_n)
-    key = (payload.get("meta", {}).get("run_id"), mode, top_n)
+    key = (payload.get("meta", {}).get("run_id"), mode, top_n, st.session_state.get("_calib_sig", ""))
     if st.session_state.get("_analysis_key") != key or "_analysis" not in st.session_state:
         st.session_state._analysis = analyze(payload, sentiment_mode=mode, top_n=top_n)
         st.session_state["_analysis_key"] = key
@@ -241,50 +273,57 @@ def _get_analysis() -> dict | None:
 
 
 # ---------------------------------------------------------------------------
-# 看板全局筛选：情感 / 主题（只联动统计展示，不重跑大模型、不写缓存）
+# 看板全局筛选：情感 / 主题 / 时间范围 / 关键词
+# （只联动统计展示，不重跑大模型、不写缓存）
 # ---------------------------------------------------------------------------
 def _sentiment_filter_options(mode: str) -> list[str]:
     return ["全部", "好评", "差评"] if mode == "two" else ["全部", "正向", "中性", "负向"]
 
 
-def _matches_sentiment(sentiment_key: str, label: str) -> bool:
-    if label in ("全部", "", None):
-        return True
-    return sentiment_key in SENTI_LABEL_TO_KEYS.get(label, ())
+def _filter_payload(
+    payload: dict,
+    sentiment_label: str | None = None,
+    topic: str | None = None,
+    *,
+    date_range: tuple[str, str] | None = None,
+    keyword: str | None = None,
+) -> dict:
+    """兼容旧调用位置的薄封装，实际逻辑在 analytics.filter_payload。"""
+    return filter_payload(
+        payload,
+        sentiment_label=sentiment_label,
+        topic=topic,
+        date_range=date_range,
+        keyword=keyword,
+    )
 
 
-def _filter_payload(payload: dict, sentiment_label: str | None = None, topic: str | None = None) -> dict:
-    """按情感标签 / 主题裁剪 payload（评论级）；aspects 始终与保留评论同步。"""
-    reviews = list(payload.get("reviews", []) or [])
-    senti_active = bool(sentiment_label and sentiment_label != "全部")
-    topic_active = bool(topic and topic != ALL_TOPICS)
-    if senti_active:
-        reviews = [r for r in reviews if _matches_sentiment(str(r.get("overall_sentiment", "neutral")), str(sentiment_label))]
-    ids = {str(r.get("review_id")) for r in reviews}
-    aspects = [a for a in (payload.get("aspects", []) or []) if str(a.get("review_id")) in ids]
-    if topic_active:
-        topic_ids = {str(a.get("review_id")) for a in aspects if str(a.get("aspect")) == topic}
-        reviews = [r for r in reviews if str(r.get("review_id")) in topic_ids]
-        aspects = [a for a in aspects if str(a.get("review_id")) in topic_ids]
-    out = dict(payload)
-    out["reviews"] = reviews
-    out["aspects"] = aspects
-    out["failed"] = (payload.get("failed", []) or []) if not (senti_active or topic_active) else []
-    return out
-
-
-def _get_scoped_analysis(analysis: dict, payload: dict, sentiment_label: str, mode: str, top_n: int) -> dict:
-    """当前情感筛选范围内的重新聚合（主题排行 / 痛点 / 摘要）；未筛选时复用全量 analysis。"""
-    if sentiment_label in ("全部", "", None):
+def _get_scoped_analysis(
+    analysis: dict,
+    payload: dict,
+    sentiment_label: str,
+    date_range: tuple[str, str] | None,
+    keyword: str | None,
+    mode: str,
+    top_n: int,
+) -> dict:
+    """当前情感 / 时间 / 关键词筛选范围内的重新聚合（主题排行 / 痛点 / 摘要）。"""
+    bounds = normalize_date_range(date_range)
+    tokens = keyword_tokens(keyword)
+    if sentiment_label in ("全部", "", None) and not bounds and not tokens:
         return analysis
     key = (
         f"{analysis['meta'].get('run_id')}:{analysis['meta'].get('scenario')}:"
-        f"{analysis['kpis']['n_valid']}:{sentiment_label}:{mode}:{top_n}"
+        f"{analysis['kpis']['n_valid']}:{sentiment_label}:{bounds}:{tokens}:{mode}:{top_n}:"
+        f"{st.session_state.get('_calib_sig', '')}"
     )
     cache = st.session_state.get("_scoped_analysis")
     if isinstance(cache, dict) and cache.get("key") == key:
         return cache["value"]
-    value = analyze(_filter_payload(payload, sentiment_label=sentiment_label), sentiment_mode=mode, top_n=top_n)
+    scoped_payload = filter_payload(
+        payload, sentiment_label=sentiment_label, date_range=bounds, keyword=keyword
+    )
+    value = analyze(scoped_payload, sentiment_mode=mode, top_n=top_n)
     st.session_state["_scoped_analysis"] = {"key": key, "value": value}
     return value
 
@@ -297,9 +336,23 @@ def _clear_dash_topic() -> None:
     st.session_state["dash_topic"] = ALL_TOPICS
 
 
+def _clear_dash_keyword() -> None:
+    st.session_state["dash_keyword"] = ""
+
+
+def _clear_dash_date() -> None:
+    bounds = st.session_state.get("_date_bounds")
+    if bounds:
+        st.session_state["dash_date_range"] = bounds
+
+
 def _clear_dash_filters() -> None:
     st.session_state["dash_sentiment"] = SENTI_ALL
     st.session_state["dash_topic"] = ALL_TOPICS
+    st.session_state["dash_keyword"] = ""
+    bounds = st.session_state.get("_date_bounds")
+    if bounds:
+        st.session_state["dash_date_range"] = bounds
 
 
 def _toggle_pie_sentiment(label: str) -> None:
@@ -327,18 +380,51 @@ def _get_tasks(analysis: dict, payload: dict) -> list[dict]:
 
 
 def _get_golden_eval(analysis: dict, payload: dict) -> dict:
+    # 评测衡量的是 AI 原始抽取质量，因此始终用未叠加人工校准的原始 payload
+    base = st.session_state.get("result_payload") or payload
     key = f"{analysis['meta'].get('run_id')}:{analysis['kpis']['n_valid']}"
     cache = st.session_state.get("golden_eval")
     if isinstance(cache, dict) and cache.get("key") == key:
         return cache["value"]
-    value = evaluate(payload, load_golden(st.session_state.scenario_key))
+    value = evaluate(base, load_golden(st.session_state.scenario_key))
     st.session_state.golden_eval = {"key": key, "value": value}
     return value
+
+
+def _compare_ranges(payload: dict) -> tuple[tuple[date, date], tuple[date, date]] | None:
+    """当前期 / 基准期日期（优先取看板控件状态，缺失时用默认最近 7 天 vs 前 7 天）。"""
+    defaults = default_compare_ranges(payload)
+    if not defaults:
+        return None
+    bounds = payload_date_bounds(payload)
+
+    def pick(key: str, fallback: tuple[str, str]) -> tuple[date, date]:
+        val = st.session_state.get(key)
+        if isinstance(val, (tuple, list)) and len(val) >= 1 and isinstance(val[0], date):
+            s = val[0]
+            e = val[1] if len(val) > 1 and isinstance(val[1], date) else val[0]
+            if s > e:
+                s, e = e, s
+            if not bounds or (bounds[0] <= s and e <= bounds[1]):
+                return s, e
+        return date.fromisoformat(fallback[0]), date.fromisoformat(fallback[1])
+
+    return pick("cmp_base", defaults["base"]), pick("cmp_cur", defaults["current"])
+
+
+def _current_compare(payload: dict | None, mode: str) -> dict | None:
+    if not payload:
+        return None
+    ranges = _compare_ranges(payload)
+    if not ranges:
+        return None
+    return compare_periods(payload, ranges[0], ranges[1], mode)
 
 
 def _build_report(analysis: dict | None, payload: dict | None) -> str:
     if analysis is None or payload is None:
         return ""
+    mode = norm_sentiment_mode(st.session_state.get("sentiment_mode", "three"))
     return build_markdown_report(
         analysis=analysis,
         payload=payload,
@@ -347,6 +433,7 @@ def _build_report(analysis: dict | None, payload: dict | None) -> str:
         action_results=st.session_state.get("action_results"),
         golden_eval=_get_golden_eval(analysis, payload),
         live_eval=st.session_state.get("live_eval_result"),
+        period_compare=_current_compare(payload, mode),
     )
 
 
@@ -407,7 +494,6 @@ def render_sidebar() -> None:
             key="sentiment_mode",
             help="二分类口径：好评 = 正向 + 中性，差评 = 负向；只改变统计与展示，不重跑大模型。",
         )
-        st.caption("二分类口径：好评 = 正向 + 中性，差评 = 负向。")
         st.selectbox(
             "主题展示数量",
             ["5", "10", "20"],
@@ -415,7 +501,7 @@ def render_sidebar() -> None:
             key="top_n",
             help="只影响图表与表格的展示截断，不重跑大模型；完整主题统计始终按固定标签枚举计算。",
         )
-        st.caption("参数修改后立即生效（重新统计，不重跑大模型）。")
+        st.caption("修改后立即生效：只重新统计与展示，不重跑大模型。")
 
         st.divider()
         with st.expander("口径说明", expanded=False):
@@ -456,7 +542,9 @@ def render_header(analysis: dict | None, payload: dict | None) -> None:
             on_change=_on_scenario_change,
         )
     with col_source:
-        source_text = "示例数据（合成）" if st.session_state.get("source") == "demo" else "上传数据"
+        source_text = {"demo": "示例数据（合成）", "upload": "上传文件", "paste": "粘贴文本"}.get(
+            str(st.session_state.get("source", "demo")), "上传数据"
+        )
         raw_n = len(st.session_state.get("raw_df", []))
         st.markdown(
             f"**数据来源**<br>`{source_text}` · 原始 {raw_n} 条", unsafe_allow_html=True
@@ -479,7 +567,8 @@ def render_header(analysis: dict | None, payload: dict | None) -> None:
             mime="text/markdown",
             width="stretch",
             disabled=not report,
-            help="合并看板结论、周报、任务清单与数据附录的完整 Markdown 报告",
+            icon=":material/download:",
+            help="合并看板结论、周期对比、周报、任务清单与数据附录的完整 Markdown 报告",
         )
 
 
@@ -729,7 +818,14 @@ def _selected_topic_from_event(ev: object) -> str | None:
         return None
 
 
-def _topic_snippets(payload: dict, aspects_by_review: dict[str, list[dict]], mentions_ids: list[str], topic: str, limit: int = 2) -> list[dict]:
+def _topic_snippets(
+    payload: dict,
+    aspects_by_review: dict[str, list[dict]],
+    mentions_ids: list[str],
+    topic: str,
+    limit: int = 2,
+    keywords: list[str] | None = None,
+) -> list[dict]:
     """摘要表行内展开用的原文片段（按提及顺序取前 limit 条，带证据高亮）。"""
     reviews_by_id = {str(r.get("review_id")): r for r in payload.get("reviews", [])}
     out: list[dict] = []
@@ -750,7 +846,7 @@ def _topic_snippets(payload: dict, aspects_by_review: dict[str, list[dict]], men
                 "date": r.get("date", ""),
                 "senti_key": senti_key,
                 "senti_label": SENT_CN.get(senti_key, senti_key),
-                "content_html": ui.highlight_evidence(content, evs),
+                "content_html": ui.highlight_text(content, evs, keywords),
                 "copy_text": content,
             }
         )
@@ -789,7 +885,8 @@ def render_nav() -> str:
                 type="primary",
                 width="stretch",
                 key="nav_import_cta",
-                help="上传评论 CSV：跳转到「数据与标签」→「数据导入」，选文件后再点「开始分析」",
+                icon=":material/upload_file:",
+                help="上传评论 CSV / Excel 或粘贴文本：跳转到「数据与标签」→「数据导入」，导入后点「开始分析」",
             ):
                 _go(NAV_DATA)
                 st.rerun()
@@ -808,7 +905,7 @@ def render_dashboard() -> None:
             st.rerun()
         return
 
-    payload = st.session_state.result_payload
+    payload = _effective_payload() or {}
     mode = norm_sentiment_mode(st.session_state.sentiment_mode)
     top_n = int(st.session_state.top_n)
 
@@ -826,7 +923,31 @@ def render_dashboard() -> None:
         st.session_state["dash_sentiment"] = SENTI_ALL
     senti_label = str(st.session_state.get("dash_sentiment") or SENTI_ALL)
 
-    scoped = _get_scoped_analysis(analysis, payload, senti_label, mode, top_n)
+    # ---- 关键词 + 时间范围（全部筛选叠加后作用于主题排行 / 痛点 / 摘要 / 原文） ----
+    kw = str(st.session_state.get("dash_keyword") or "").strip()
+    kw_list = keyword_tokens(kw)
+    bounds = payload_date_bounds(payload)
+    st.session_state["_date_bounds"] = bounds
+    date_str: tuple[str, str] | None = None
+    date_active = False
+    start_d = end_d = None
+    if bounds:
+        if "dash_date_range" not in st.session_state:
+            st.session_state["dash_date_range"] = bounds
+        raw_range = st.session_state.get("dash_date_range")
+        if isinstance(raw_range, (tuple, list)) and len(raw_range) >= 1 and isinstance(raw_range[0], date):
+            start_d = raw_range[0]
+            end_d = raw_range[1] if len(raw_range) > 1 and isinstance(raw_range[1], date) else raw_range[0]
+            if start_d > end_d:
+                start_d, end_d = end_d, start_d
+        if start_d is None or end_d is None or start_d < bounds[0] or end_d > bounds[1]:
+            st.session_state["dash_date_range"] = bounds
+            start_d, end_d = bounds
+        date_active = (start_d, end_d) != bounds
+        if date_active:
+            date_str = (start_d.isoformat(), end_d.isoformat())
+
+    scoped = _get_scoped_analysis(analysis, payload, senti_label, date_str, kw, mode, top_n)
     valid_topics = [t["topic"] for t in scoped["themes"]]
     topic_options = [ALL_TOPICS] + valid_topics
     if st.session_state.get("dash_topic") not in topic_options:
@@ -834,6 +955,7 @@ def render_dashboard() -> None:
     topic_label = str(st.session_state.get("dash_topic") or ALL_TOPICS)
     senti_active = senti_label != SENTI_ALL
     topic_active = topic_label != ALL_TOPICS
+    keyword_active = bool(kw_list)
 
     _mode_banner(analysis)
     k = analysis["kpis"]
@@ -899,19 +1021,31 @@ def render_dashboard() -> None:
     )
 
     # ---- 当前筛选结果导出数据（评论级明细；带会话内缓存） ----
-    filtered_payload = _filter_payload(payload, senti_label if senti_active else None, topic_label if topic_active else None)
+    filtered_payload = _filter_payload(
+        payload,
+        senti_label if senti_active else None,
+        topic_label if topic_active else None,
+        date_range=date_str,
+        keyword=kw or None,
+    )
     filtered_df = reviews_dataframe(filtered_payload)
     n_hit = len(filtered_df)
     n_total = k["n_valid"]
     scenario_key = st.session_state.get("scenario_key", "demo")
     stamp = datetime.now().strftime("%Y%m%d_%H%M")
-    export_key = f"{analysis['meta'].get('run_id')}:{senti_label}:{topic_label}:{n_hit}"
+    date_note = f"{date_str[0]} ~ {date_str[1]}" if date_str else "全部时间"
+    export_key = (
+        f"{analysis['meta'].get('run_id')}:{senti_label}:{topic_label}:{date_note}:{kw}:{n_hit}:"
+        f"{st.session_state.get('_calib_sig', '')}"
+    )
     exp_cache = st.session_state.get("_dash_export_cache")
     if not isinstance(exp_cache, dict) or exp_cache.get("key") != export_key:
         notes = {
             "场景": SCENARIOS.get(scenario_key, {}).get("name", scenario_key),
             "情感筛选": senti_label,
             "主题筛选": topic_label,
+            "时间范围": date_note,
+            "关键词": kw or "（无）",
             "命中评论数": n_hit,
             "有效评论总数": n_total,
             "运行模式": "大模型" if analysis["meta"].get("mode") == "llm" else "规则降级",
@@ -925,9 +1059,9 @@ def render_dashboard() -> None:
         }
         st.session_state["_dash_export_cache"] = exp_cache
 
-    # ---- 全局筛选条 + 导出 ----
+    # ---- 全局筛选条（情感 / 主题 / 关键词 / 时间）+ 命中状态 + 导出 ----
     with st.container(key="dash_filter_card", border=True):
-        f1, f2, f3 = st.columns([2.05, 1.7, 1.4], vertical_alignment="bottom")
+        f1, f2, f3 = st.columns([2.0, 1.45, 1.95], vertical_alignment="bottom")
         with f1:
             st.segmented_control(
                 "情感筛选",
@@ -944,6 +1078,71 @@ def render_dashboard() -> None:
                 help="选中主题后：摘要表只保留该主题、下方原文页签自动切到该主题，排行图中高亮该条形；点击排行条形也可筛选。",
             )
         with f3:
+            st.text_input(
+                "关键词搜索",
+                key="dash_keyword",
+                icon=":material/search:",
+                placeholder="如：节奏 演员（空格分隔 = 同时包含）",
+                help="在评论原文中做大小写不敏感的子串搜索；多个关键词用空格分隔需同时出现。命中原文以蓝色高亮，并联动主题排行、痛点、摘要表与原文依据。",
+            )
+        g1, g2, g3 = st.columns([1.5, 1.85, 1.75], vertical_alignment="center")
+        with g1:
+            if bounds:
+                st.date_input(
+                    "时间范围",
+                    min_value=bounds[0],
+                    max_value=bounds[1],
+                    key="dash_date_range",
+                    format="YYYY-MM-DD",
+                    help="按评论日期筛选（含起止日）；无日期的评论在启用时间筛选时不计入。",
+                )
+            else:
+                st.caption("当前数据无有效评论时间，时间筛选未启用")
+        with g2:
+            with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+                st.markdown(
+                    f'<span class="rl-filter-count">命中 <b>{n_hit}</b> / {n_total} 条</span>',
+                    unsafe_allow_html=True,
+                )
+                if senti_active:
+                    st.button(
+                        f"情感：{senti_label} ✕",
+                        key="chip_remove_senti",
+                        on_click=_clear_dash_sentiment,
+                        help="点击移除情感筛选",
+                    )
+                if topic_active:
+                    st.button(
+                        f"主题：{topic_label} ✕",
+                        key="chip_remove_topic",
+                        on_click=_clear_dash_topic,
+                        help="点击移除主题筛选",
+                    )
+                if date_active and start_d and end_d:
+                    date_chip = (
+                        f"时间：{start_d:%m-%d}~{end_d:%m-%d} ✕"
+                        if start_d.year == end_d.year
+                        else f"时间：{start_d}~{end_d} ✕"
+                    )
+                    st.button(date_chip, key="chip_remove_date", on_click=_clear_dash_date, help="点击移除时间筛选")
+                if keyword_active:
+                    short_kw = kw if len(kw) <= 14 else kw[:13] + "…"
+                    st.button(
+                        f"关键词：{short_kw} ✕",
+                        key="chip_remove_keyword",
+                        on_click=_clear_dash_keyword,
+                        help="点击移除关键词搜索",
+                    )
+                if senti_active or topic_active or date_active or keyword_active:
+                    st.button(
+                        "清除全部",
+                        key="chip_clear_all",
+                        on_click=_clear_dash_filters,
+                        help="一键清除全部筛选条件",
+                    )
+                else:
+                    st.markdown('<span class="rl-filter-hint">未设置筛选</span>', unsafe_allow_html=True)
+        with g3:
             with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", gap="small"):
                 st.download_button(
                     "导出 CSV",
@@ -951,6 +1150,7 @@ def render_dashboard() -> None:
                     file_name=f"reviewlens_{scenario_key}_filtered_{n_hit}条_{stamp}.csv",
                     mime="text/csv",
                     key="dl_filtered_csv",
+                    icon=":material/download:",
                     help="导出当前筛选结果的评论级明细（UTF-8-SIG，Excel 可直接打开）",
                 )
                 st.download_button(
@@ -959,39 +1159,18 @@ def render_dashboard() -> None:
                     file_name=f"reviewlens_{scenario_key}_filtered_{n_hit}条_{stamp}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     key="dl_filtered_xlsx",
+                    icon=":material/table_view:",
                     help="导出当前筛选结果为 .xlsx（含「筛选结果」与「筛选说明」两个工作表）",
                 )
-        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+
+    if n_hit == 0:
+        with st.container(key="dash_empty", border=True):
             st.markdown(
-                f'<span class="rl-filter-count">命中 <b>{n_hit}</b> / {n_total} 条</span>',
+                ui.empty_state_html("当前筛选条件下没有命中评论", "尝试减少关键词、放宽时间范围，或清除筛选条件"),
                 unsafe_allow_html=True,
             )
-            if senti_active:
-                st.button(
-                    f"情感：{senti_label} ✕",
-                    key="chip_remove_senti",
-                    on_click=_clear_dash_sentiment,
-                    help="点击移除情感筛选",
-                )
-            if topic_active:
-                st.button(
-                    f"主题：{topic_label} ✕",
-                    key="chip_remove_topic",
-                    on_click=_clear_dash_topic,
-                    help="点击移除主题筛选",
-                )
-            if senti_active or topic_active:
-                st.button(
-                    "清除全部",
-                    key="chip_clear_all",
-                    on_click=_clear_dash_filters,
-                    help="一键清除全部筛选条件",
-                )
-            else:
-                st.markdown(
-                    '<span class="rl-filter-hint">未设置筛选 · 下方主题排行 / 痛点 / 摘要表 / 原文依据随筛选联动；情感占比、趋势、环比为全量口径</span>',
-                    unsafe_allow_html=True,
-                )
+            st.button("清除全部筛选", key="empty_clear_all", on_click=_clear_dash_filters)
+        return
 
     # ---- 环比 + 异常预警（全量口径，空状态弱化展示） ----
     ctx1, ctx2 = st.columns([1.05, 1.65])
@@ -1022,24 +1201,36 @@ def render_dashboard() -> None:
                 )
 
     # ---- 图表区 2×2（可点击条形筛选 / 标准化 Tooltip / 高亮） ----
-    scope_note = f"范围：{senti_label}" if senti_active else "范围：全部评论"
+    scope_bits: list[str] = []
+    if senti_active:
+        scope_bits.append(senti_label)
+    if date_active and start_d and end_d:
+        scope_bits.append(f"{start_d:%m-%d}~{end_d:%m-%d}")
+    if keyword_active:
+        scope_bits.append(f"关键词「{kw}」")
+    scope_note = "范围：" + (" · ".join(scope_bits) if scope_bits else "全部评论")
+    pie_scoped = date_active or keyword_active
+    pie_sent = scoped["sentiment"] if pie_scoped else analysis["sentiment"]
+    pie_caption = f"点击色块图例筛选（再点取消）· {'当前筛选口径' if pie_scoped else '全量口径'} · 悬停看条数 / 占比"
+    trend_view = scoped["trend"] if pie_scoped else trend
+    trend_scope_caption = "当前筛选口径" if pie_scoped else "全量口径"
     with st.container(key="chart_row_top"):
         r1c1, r1c2 = st.columns(2)
         with r1c1:
             with st.container(key="sec_sentiment", border=True):
                 st.markdown("##### 情感占比")
-                st.caption("点击下方色块图例筛选（再点一次取消）· 全量口径 · 悬停看条数与占比")
-                active_pie = senti_label if senti_active and senti_label in analysis["sentiment"]["labels"] else None
+                st.caption(pie_caption)
+                active_pie = senti_label if senti_active and senti_label in pie_sent["labels"] else None
                 st.plotly_chart(
-                    _chart_sentiment(analysis["sentiment"], active_pie),
+                    _chart_sentiment(pie_sent, active_pie),
                     width="stretch",
                     config={"displayModeBar": False},
                     key="dash_sentiment_chart",
                 )
-                s_labels = analysis["sentiment"]["labels"]
-                s_keys = analysis["sentiment"]["keys"]
-                s_counts = analysis["sentiment"]["counts"]
-                s_pcts = analysis["sentiment"]["pcts"]
+                s_labels = pie_sent["labels"]
+                s_keys = pie_sent["keys"]
+                s_counts = pie_sent["counts"]
+                s_pcts = pie_sent["pcts"]
                 with st.container(horizontal=True, gap="small", vertical_alignment="center"):
                     for lab, skey, cnt, pct in zip(s_labels, s_keys, s_counts, s_pcts):
                         is_active = senti_label == lab
@@ -1054,7 +1245,7 @@ def render_dashboard() -> None:
         with r1c2:
             with st.container(key="sec_themes", border=True):
                 st.markdown(f"##### 主题提及量排行（TOP {analysis['params']['top_n']}）")
-                st.caption(f"{scope_note} · 悬停看提及 / 占比 / 负面 · 点击条形按主题筛选")
+                st.caption(f"{scope_note} · 悬停看提及 / 占比 / 负面 · 点击条形筛选")
                 if scoped["themes_top"]:
                     themes_ev = st.plotly_chart(
                         _chart_themes(
@@ -1083,20 +1274,20 @@ def render_dashboard() -> None:
         with r2c1:
             with st.container(key="sec_trend", border=True):
                 st.markdown("##### 情感趋势（按日）")
-                st.caption("全量口径 · 实线 = 条数，虚线 + 浅色面积 = 当日负面率；点击图例切换显示/隐藏")
-                if trend["available"]:
+                st.caption(f"{trend_scope_caption} · 实线 = 条数，虚线 + 面积 = 负面率 · 点击图例显隐")
+                if trend_view["available"]:
                     st.plotly_chart(
-                        _chart_trend(trend),
+                        _chart_trend(trend_view),
                         width="stretch",
                         config={"displayModeBar": False},
                         key="dash_trend_chart",
                     )
                 else:
-                    st.markdown(ui.empty_state_html("趋势图不可用", trend.get("reason", "缺少评论时间字段")), unsafe_allow_html=True)
+                    st.markdown(ui.empty_state_html("趋势图不可用", trend_view.get("reason", "缺少评论时间字段")), unsafe_allow_html=True)
         with r2c2:
             with st.container(key="sec_pains", border=True):
                 st.markdown("##### 负面痛点排行（TOP 8）")
-                st.caption(f"{scope_note} · 悬停看负面 / 提及 / 负面率 · 点击条形按主题筛选")
+                st.caption(f"{scope_note} · 悬停看负面 / 提及 / 负面率 · 点击条形筛选")
                 if scoped["pains_top"]:
                     pains_ev = st.plotly_chart(
                         _chart_pains(
@@ -1119,6 +1310,35 @@ def render_dashboard() -> None:
                             st.rerun()
                 else:
                     st.markdown(ui.empty_state_html("当前筛选下未识别到负面痛点", "清除筛选查看全部"), unsafe_allow_html=True)
+
+    # ---- 周期对比：当前期 vs 基准期（回答「版本前后 / 两个时段口碑变好还是变差」） ----
+    cmp_defaults = default_compare_ranges(payload)
+    if cmp_defaults and bounds:
+        for cmp_key, fallback in (("cmp_cur", cmp_defaults["current"]), ("cmp_base", cmp_defaults["base"])):
+            val = st.session_state.get(cmp_key)
+            valid = isinstance(val, (tuple, list)) and len(val) >= 1 and isinstance(val[0], date)
+            if valid:
+                s0 = val[0]
+                e0 = val[1] if len(val) > 1 and isinstance(val[1], date) else val[0]
+                if s0 > e0:
+                    s0, e0 = e0, s0
+                valid = bounds[0] <= s0 and e0 <= bounds[1]
+            if not valid:
+                st.session_state[cmp_key] = (date.fromisoformat(fallback[0]), date.fromisoformat(fallback[1]))
+        cmp_ranges = _compare_ranges(payload)
+        cmp_res = compare_periods(payload, cmp_ranges[0], cmp_ranges[1], mode) if cmp_ranges else {"available": False, "reason": "时间跨度不足"}
+        with st.container(key="sec_compare", border=True):
+            ch_l, ch_r = st.columns([1.05, 2.5], vertical_alignment="bottom")
+            with ch_l:
+                st.markdown("##### 周期对比 <span class='rl-sub'>版本前后 / 时段变化</span>", unsafe_allow_html=True)
+                st.caption("选择两个时段，自动判断口碑变化")
+            with ch_r:
+                cc1, cc2 = st.columns(2)
+                with cc1:
+                    st.date_input("当前期", min_value=bounds[0], max_value=bounds[1], key="cmp_cur", format="YYYY-MM-DD")
+                with cc2:
+                    st.date_input("基准期", min_value=bounds[0], max_value=bounds[1], key="cmp_base", format="YYYY-MM-DD")
+            st.markdown(ui.period_compare_html(cmp_res), unsafe_allow_html=True)
 
     # ---- 高频观点摘要表（纯前端排序 / 行内展开 / 拖拽列宽） ----
     summaries = st.session_state.get("theme_summaries") or {}
@@ -1152,18 +1372,29 @@ def render_dashboard() -> None:
                 "negative": t["negative"],
             }
         )
-        snippets_by_topic[t["topic"]] = _topic_snippets(scoped_payload, aspects_by_review, t.get("mentions_ids", []), t["topic"], limit=2)
+        snippets_by_topic[t["topic"]] = _topic_snippets(
+            scoped_payload, aspects_by_review, t.get("mentions_ids", []), t["topic"], limit=2, keywords=kw_list
+        )
 
     with st.container(key="sec_summary", border=True):
         st.markdown("##### 高频观点摘要")
-        st.caption("点击表头「提及次数 / 负面数」排序 · 点击任意行在行内展开原文片段（无需跳转）· 拖拽表头右缘可调列宽")
+        st.caption("点击表头排序 · 点击行内联展开原文片段 · 拖拽表头右缘调整列宽")
         if summary_rows:
             st.markdown(
                 ui.summary_table_html(summary_rows, snippets_by_topic, selected_topic=topic_label if topic_active else None),
                 unsafe_allow_html=True,
             )
             src_label = "AI 生成（行动中心已生成主题摘要）" if summaries else "离线模板（基于该主题最高频原文证据片段）"
-            extra = f" · 已按主题「{topic_label}」筛选" if topic_active else f" · 情感范围：{senti_label}"
+            extra_bits = []
+            if senti_active:
+                extra_bits.append(f"情感：{senti_label}")
+            if topic_active:
+                extra_bits.append(f"主题：{topic_label}")
+            if keyword_active:
+                extra_bits.append(f"关键词：{kw}")
+            if date_active and start_d and end_d:
+                extra_bits.append(f"时间：{start_d:%m-%d}~{end_d:%m-%d}")
+            extra = (" · 当前筛选：" + " / ".join(extra_bits)) if extra_bits else ""
             st.caption(f"摘要来源：{src_label} · 共 {len(summary_rows)} 个主题{extra}。")
         else:
             st.markdown(ui.empty_state_html("当前筛选下暂无主题摘要", "清除筛选或调整情感筛选后查看"), unsafe_allow_html=True)
@@ -1176,7 +1407,7 @@ def render_dashboard() -> None:
             tab_themes.append(chosen)
     with st.container(key="sec_drilldown", border=True):
         st.markdown("##### 原文依据（按主题查看）")
-        st.caption("点击主题页签切换 · 原文中黄色高亮即该主题证据 · 每条评论可一键复制原文 · 长列表每页 6 条分页")
+        st.caption("横向主题页签切换 · 黄色 = 主题证据，蓝色 = 搜索关键词 · 逐条复制原文 · 每页 6 条分页")
         if not tab_themes:
             st.markdown(ui.empty_state_html("当前筛选下没有可下钻的主题", "清除筛选后查看全部原文依据"), unsafe_allow_html=True)
             return
@@ -1233,7 +1464,10 @@ def render_dashboard() -> None:
                         + " · 证据片段在原文中高亮显示"
                     )
                 if page_items:
-                    st.markdown("".join(ui.review_card_html(r, mine) for r, mine in page_items), unsafe_allow_html=True)
+                    st.markdown(
+                        "".join(ui.review_card_html(r, mine, keywords=kw_list) for r, mine in page_items),
+                        unsafe_allow_html=True,
+                    )
                 else:
                     st.markdown(ui.empty_state_html("当前条件下没有评论", "取消勾选「仅看负面评论」或调整全局筛选试试"), unsafe_allow_html=True)
                 if pages > 1:
@@ -1329,16 +1563,21 @@ def _template_csv_bytes() -> bytes:
 def render_data_tab() -> None:
     scenario_key = st.session_state.scenario_key
     llm = get_llm_config()
+    import_notice = st.session_state.pop("_import_notice", None)
+    if import_notice:
+        st.success(import_notice)
 
     st.subheader("数据导入")
     st.markdown(
-        "**四步完成导入**：① 上传评论 CSV 或加载示例数据 → ② 核对字段映射 → ③ 查看清洗报告 → ④ 点击「开始分析」"
+        "**四步完成导入**：① 上传评论文件（CSV / Excel）、粘贴文本或加载示例数据 → ② 核对字段映射 → ③ 查看清洗报告 → ④ 点击「开始分析」"
     )
-    st.caption("仅必填「评论内容」一列，其余列可留空；支持 UTF-8 / GB18030。内置示例为合成数据，仅用于演示。")
+    st.caption(
+        "仅必填「评论内容」一列，其余列可留空；支持 CSV（UTF-8 / GB18030）与 Excel（.xlsx 首个工作表），也可直接粘贴每行一条评论。内置示例为合成数据，仅用于演示。"
+    )
 
     uploaded = st.file_uploader(
-        "上传评论 CSV（把文件拖进下方框内，或点框内 Browse files 选择文件）",
-        type=["csv"],
+        "上传评论文件（把 CSV / Excel 拖进下方框内，或点框内 Browse files 选择文件）",
+        type=["csv", "xlsx"],
         key=f"uploader_v{st.session_state.get('uploader_version', 0)}",
     )
 
@@ -1362,17 +1601,50 @@ def render_data_tab() -> None:
             _go(NAV_DASH)
             st.rerun()
 
+    with st.expander("没有文件？直接粘贴评论文本（每行一条，自动编号，适合快速试跑）", expanded=False):
+        pasted = st.text_area(
+            "粘贴评论",
+            key="paste_text",
+            height=120,
+            placeholder="每行一条评论，例如：\n节奏很紧凑，演员也在线，推荐。\n剧情逻辑有点乱，结尾收得太仓促。",
+            label_visibility="collapsed",
+        )
+        if st.button("导入粘贴文本并继续", key="btn_import_paste"):
+            try:
+                df = text_to_dataframe(pasted)
+            except CleaningError as err:
+                st.error(str(err))
+            else:
+                st.session_state.raw_df = df
+                st.session_state.source = "paste"
+                st.session_state.upload_sig = (
+                    f"paste:{len(df)}:{hashlib.md5(str(pasted).encode('utf-8')).hexdigest()[:8]}"
+                )
+                st.session_state.result_payload = None
+                st.session_state.result_source = None
+                st.session_state.uploader_version = int(st.session_state.get("uploader_version", 0)) + 1
+                st.session_state["_import_notice"] = (
+                    f"已导入 {len(df)} 条粘贴评论。请在下方核对字段映射与清洗报告，然后点击「开始分析」。"
+                )
+                _clear_mapping_keys()
+                _reset_outputs()
+                st.rerun()
+
     # 新上传文件：解析并替换当前数据，等待用户确认字段映射
     if uploaded is not None:
         sig = f"{uploaded.name}:{uploaded.size}"
         if st.session_state.get("upload_sig") != sig:
             try:
-                df = read_csv_bytes(uploaded.getvalue())
+                suffix = str(uploaded.name).lower().rsplit(".", 1)[-1]
+                df = read_excel_bytes(uploaded.getvalue()) if suffix == "xlsx" else read_csv_bytes(uploaded.getvalue())
                 st.session_state.raw_df = df
                 st.session_state.source = "upload"
                 st.session_state.upload_sig = sig
                 st.session_state.result_payload = None
                 st.session_state.result_source = None
+                st.session_state["_import_notice"] = (
+                    f"已读取文件 {uploaded.name}（{len(df)} 行）。请在下方核对字段映射与清洗报告，然后点击「开始分析」。"
+                )
                 _clear_mapping_keys()
                 _reset_outputs()
                 st.rerun()
@@ -1383,7 +1655,10 @@ def render_data_tab() -> None:
     columns = list(raw.columns)
     options = [NO_COLUMN] + [str(c) for c in columns]
 
-    st.markdown(f"**字段映射**（带 * 为必填；当前数据：{'示例数据' if st.session_state.source == 'demo' else '上传数据'}，共 {len(raw)} 行）")
+    source_cn = {"demo": "示例数据", "upload": "上传文件", "paste": "粘贴文本"}.get(
+        str(st.session_state.get("source", "demo")), "上传数据"
+    )
+    st.markdown(f"**字段映射**（带 * 为必填；当前数据：{source_cn}，共 {len(raw)} 行）")
     guesses = guess_mapping([str(c) for c in columns])
     mapping: dict[str, str | None] = {}
     map_cols = st.columns(len(CANONICAL_FIELDS))
@@ -1453,7 +1728,7 @@ def render_data_tab() -> None:
         )
     run_col, hint_col = st.columns([1, 2.2], vertical_alignment="center")
     with run_col:
-        clicked = st.button("开始分析", type="primary", width="stretch")
+        clicked = st.button("开始分析", type="primary", width="stretch", icon=":material/play_arrow:")
     with hint_col:
         existing = _get_analysis()
         if existing is not None:
@@ -1492,7 +1767,8 @@ def render_quality_tab() -> None:
     if analysis is None:
         st.info("暂无分析结果。请先到「数据与标签」完成分析。")
         return
-    payload = st.session_state.result_payload
+    base_payload = st.session_state.get("result_payload") or {}
+    payload = _effective_payload() or base_payload
     _mode_banner(analysis)
 
     reviews = payload.get("reviews", [])
@@ -1538,6 +1814,146 @@ def render_quality_tab() -> None:
         st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", height=300)
     else:
         st.info("没有符合条件的评论，请放宽筛选条件。")
+
+    # ---- 1.5) 人工校准（修正 AI 误判 → 全局重算 + 反馈样本） ----
+    st.divider()
+    st.subheader("人工校准（修正 AI 误判，联动全局重算）")
+    run_id = str(analysis["meta"].get("run_id", ""))
+    calibrations = _storage().get_calibrations(run_id)
+    base_reviews = list(base_payload.get("reviews", []) or [])
+    base_aspects: dict[str, list[dict]] = defaultdict(list)
+    for a in base_payload.get("aspects", []) or []:
+        base_aspects[str(a.get("review_id"))].append(a)
+    base_by_id = {str(r.get("review_id")): r for r in base_reviews}
+    calibrated_n = len(calibrations)
+    st.caption(
+        "修改单条评论的情感或主题后立即全局重算（KPI / 图表 / 摘要 / 原文依据同步）；"
+        "校准记录持久化到 SQLite，并可导出 JSONL 作为 Few-Shot 反馈样本或提示词回归用例。"
+    )
+    if calibrated_n:
+        latest = max(str(c.get("updated_at", "")) for c in calibrations.values()).replace("T", " ")[:19]
+        st.markdown(f"已校准 **{calibrated_n}** 条 · 最近更新 `{latest}`")
+    calib_scope = st.radio("校准范围", ["低置信度", "全部评论", "已校准"], horizontal=True, key="calib_scope")
+
+    def _conf(rev: dict) -> float:
+        try:
+            return float(rev.get("confidence", 1.0) or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    if calib_scope == "低置信度":
+        pool_rows = sorted(
+            [r for r in base_reviews if _conf(r) < LOW_CONFIDENCE_THRESHOLD],
+            key=lambda r: (_conf(r), str(r.get("review_id"))),
+        )
+    elif calib_scope == "已校准":
+        pool_rows = [base_by_id[rid] for rid in calibrations if rid in base_by_id]
+    else:
+        pool_rows = sorted(base_reviews, key=lambda r: (_conf(r), str(r.get("review_id"))))
+    if not pool_rows:
+        st.caption("该范围内没有可校准的评论。")
+    else:
+        pool_ids = [str(r.get("review_id")) for r in pool_rows]
+        if st.session_state.get("calib_review_id") not in pool_ids:
+            st.session_state["calib_review_id"] = pool_ids[0]
+
+        def _fmt_rid(rid: str) -> str:
+            r = base_by_id.get(rid, {})
+            topics_txt = "；".join(
+                dict.fromkeys(str(a.get("aspect")) for a in base_aspects.get(rid, []) if a.get("aspect"))
+            ) or "无"
+            tag = " · 已校准" if rid in calibrations else ""
+            return (
+                f"{rid} · 置信度 {_conf(r):.2f} · {SENT_CN.get(str(r.get('overall_sentiment', 'neutral')), '中性')}"
+                f" · {topics_txt}{tag}"
+            )
+
+        rid = st.selectbox("选择评论", pool_ids, format_func=_fmt_rid, key="calib_review_id")
+        base_rev = base_by_id.get(rid, {})
+        current_cal = calibrations.get(rid) or {}
+        cur_senti_key = current_cal.get("sentiment") or str(base_rev.get("overall_sentiment", "neutral"))
+        cur_senti_cn = SENT_CN.get(cur_senti_key, "中性")
+        if cur_senti_cn not in ("正向", "中性", "负向"):
+            cur_senti_cn = "中性"
+        ai_topics = list(
+            dict.fromkeys(str(a.get("aspect")) for a in base_aspects.get(rid, []) if a.get("aspect"))
+        )
+        cur_topics = list(current_cal["topics"]) if current_cal.get("topics") is not None else ai_topics
+        all_tags = [t["name"] for t in taxonomy_tags(st.session_state.scenario_key)]
+        cl, cr = st.columns([1.25, 1.0], gap="large")
+        with cl:
+            st.markdown(
+                f"**{rid}** · {base_rev.get('date', '') or '无日期'} · AI 原判："
+                f"{SENT_CN.get(str(base_rev.get('overall_sentiment', 'neutral')), '中性')} / "
+                f"{'；'.join(ai_topics) or '无明确主题'}"
+            )
+            st.markdown(
+                f"<div class='rl-calib-quote'>{ui.esc(str(base_rev.get('content', '')))}</div>",
+                unsafe_allow_html=True,
+            )
+        with cr:
+            ver = int(st.session_state.get("calib_ver", 0))
+            senti_cn = st.radio(
+                "人工判定情感",
+                ["正向", "中性", "负向"],
+                index=["正向", "中性", "负向"].index(cur_senti_cn),
+                horizontal=True,
+                key=f"calib_sent_{rid}_{ver}",
+            )
+            chosen_topics = st.multiselect(
+                "人工判定主题（可多选；留空 = 无明确主题）",
+                options=all_tags,
+                default=[t for t in cur_topics if t in all_tags],
+                key=f"calib_topics_{rid}_{ver}",
+                help="从固定标签体系中选；取消勾选即表示该评论不提及此主题。",
+            )
+            b1, b2 = st.columns(2)
+            with b1:
+                save_click = st.button(
+                    "保存校准", type="primary", key=f"calib_save_{rid}", width="stretch", icon=":material/save:"
+                )
+            with b2:
+                revoke_click = st.button(
+                    "撤销校准",
+                    key=f"calib_reset_{rid}",
+                    width="stretch",
+                    icon=":material/undo:",
+                    disabled=rid not in calibrations,
+                )
+            if rid in calibrations:
+                cal_ts = str(current_cal.get("updated_at", "")).replace("T", " ")[:19]
+                st.caption(f"已人工校准 · {cal_ts} · 再次保存将覆盖")
+            if save_click:
+                new_key = CN_TO_KEY.get(senti_cn, "neutral")
+                cleaned_topics = [t for t in chosen_topics if t in all_tags]
+                _storage().set_calibration(run_id, rid, new_key, cleaned_topics)
+                _reset_outputs()
+                st.session_state["calib_ver"] = ver + 1
+                st.toast(f"已保存 {rid} 的人工校准，看板将按校正结果重算")
+                st.rerun()
+            if revoke_click:
+                _storage().delete_calibration(run_id, rid)
+                _reset_outputs()
+                st.session_state["calib_ver"] = ver + 1
+                st.toast(f"已撤销 {rid} 的人工校准")
+                st.rerun()
+    if calibrations:
+        ex_l, ex_r = st.columns([1.15, 2.85], vertical_alignment="center")
+        with ex_l:
+            st.download_button(
+                "导出校准样本 JSONL",
+                data=calibration_jsonl(base_payload, calibrations),
+                file_name=f"calibration_samples_{run_id}.jsonl",
+                mime="application/x-ndjson",
+                key="dl_calib_jsonl",
+                width="stretch",
+                icon=":material/download:",
+                help="每条样本含原文、AI 原始判定与人工判定；可用于 Few-Shot 示例或提示词回归测试集",
+            )
+        with ex_r:
+            st.caption(
+                f"共 {calibrated_n} 条样本；JSONL 每行一条（review_id / content / ai / human），可留作持续优化提示词与标签口径的反馈数据。"
+            )
 
     # ---- 2) 质量校验 ----
     st.divider()
@@ -1734,7 +2150,7 @@ def render_actions_tab() -> None:
     if analysis is None:
         st.info("暂无分析结果。请先到「数据与标签」完成分析。")
         return
-    payload = st.session_state.result_payload
+    payload = _effective_payload() or {}
     _mode_banner(analysis)
     llm = get_llm_config()
     st.caption(
@@ -1924,7 +2340,7 @@ def render_actions_tab() -> None:
 # ---------------------------------------------------------------------------
 render_sidebar()
 _current_analysis = _get_analysis()
-_current_payload = st.session_state.get("result_payload")
+_current_payload = _effective_payload()
 render_header(_current_analysis, _current_payload)
 page = render_nav()
 

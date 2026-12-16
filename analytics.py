@@ -16,13 +16,25 @@
 from __future__ import annotations
 
 import json
+import re
 import statistics
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 from config import ROOT, load_scenario_config, load_taxonomy
+
+# 情感筛选文案 → 评论级 overall_sentiment 键（三分类 / 二分类共用）
+SENTI_LABEL_TO_KEYS: dict[str, tuple[str, ...]] = {
+    "正向": ("positive",),
+    "中性": ("neutral",),
+    "负向": ("negative",),
+    "好评": ("positive", "neutral"),
+    "差评": ("negative",),
+}
+ALL_TOPICS = "全部主题"
+SENTI_ALL = "全部"
 
 URGENCY_WEIGHT = {"high": 100, "medium": 50, "low": 10}
 URGENCY_RANK = {"high": 3, "medium": 2, "low": 1}
@@ -465,6 +477,282 @@ def _qoq(reviews: list[dict], mode: str) -> dict:
         "good_after": round(good_a, 1),
         "good_delta_pp": round(good_a - good_b, 1),
     }
+
+
+# ---------------------------------------------------------------------------
+# 全局筛选（情感 / 时间 / 关键词 / 主题）与周期对比
+# ---------------------------------------------------------------------------
+def keyword_tokens(keyword: str | None) -> list[str]:
+    """空格分隔的关键词（多词为 AND 关系），统一转小写去重。"""
+    raw = str(keyword or "").strip().lower()
+    if not raw:
+        return []
+    seen: list[str] = []
+    for token in re.split(r"\s+", raw):
+        token = token.strip()
+        if token and token not in seen:
+            seen.append(token)
+    return seen
+
+
+def match_keyword(content: str, keyword: str | None) -> bool:
+    """评论原文是否包含全部关键词（大小写不敏感；空关键词恒为 True）。"""
+    tokens = keyword_tokens(keyword)
+    if not tokens:
+        return True
+    text = str(content or "").lower()
+    return all(token in text for token in tokens)
+
+
+def _as_iso_date(value: Any) -> str:
+    if isinstance(value, date):
+        return value.isoformat()
+    text = str(value or "").strip()[:10]
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        return ""
+
+
+def normalize_date_range(date_range: Any) -> tuple[str, str] | None:
+    """把界面传入的日期范围统一成 ('YYYY-MM-DD', 'YYYY-MM-DD')；非法返回 None。"""
+    if not date_range:
+        return None
+    try:
+        start, end = date_range[0], date_range[1]
+    except (TypeError, IndexError, KeyError):
+        return None
+    s, e = _as_iso_date(start), _as_iso_date(end)
+    if not s or not e:
+        return None
+    if s > e:
+        s, e = e, s
+    return s, e
+
+
+def payload_date_bounds(payload: dict) -> tuple[date, date] | None:
+    """数据中可解析评论日期的最小 / 最大日期；没有任何有效日期返回 None。"""
+    dates = sorted({_as_iso_date(r.get("date")) for r in payload.get("reviews", []) or []} - {""})
+    if not dates:
+        return None
+    try:
+        return date.fromisoformat(dates[0]), date.fromisoformat(dates[-1])
+    except ValueError:
+        return None
+
+
+def default_compare_ranges(payload: dict, window_days: int = 7) -> dict[str, tuple[str, str]] | None:
+    """默认周期：当前期 = 最近 window_days 天，基准期 = 紧邻的前 window_days 天。
+
+    数据跨度过短时退化为按时间中点前后切分；只有 1 天数据时返回 None。
+    """
+    bounds = payload_date_bounds(payload)
+    if not bounds:
+        return None
+    min_d, max_d = bounds
+    if (max_d - min_d).days < 1:
+        return None
+    cur_end = max_d
+    cur_start = max(min_d, cur_end - timedelta(days=window_days - 1))
+    base_end = cur_start - timedelta(days=1)
+    base_start = max(min_d, base_end - timedelta(days=window_days - 1))
+    if base_end < min_d:
+        mid = min_d + timedelta(days=max(1, (max_d - min_d).days // 2))
+        base_start, base_end = min_d, mid - timedelta(days=1)
+        cur_start, cur_end = mid, max_d
+    if base_end < base_start or cur_end < cur_start:
+        return None
+    return {
+        "base": (base_start.isoformat(), base_end.isoformat()),
+        "current": (cur_start.isoformat(), cur_end.isoformat()),
+    }
+
+
+def filter_payload(
+    payload: dict,
+    *,
+    sentiment_label: str | None = None,
+    topic: str | None = None,
+    date_range: Any = None,
+    keyword: str | None = None,
+) -> dict:
+    """按情感 / 时间 / 关键词 / 主题裁剪 payload（评论级）；aspects 始终与保留评论同步。"""
+    reviews = list(payload.get("reviews", []) or [])
+    aspects = list(payload.get("aspects", []) or [])
+    senti_active = bool(sentiment_label and sentiment_label != SENTI_ALL)
+    validated_topic = topic if (topic and topic != ALL_TOPICS) else None
+    topic_active = validated_topic is not None
+    date_bounds = normalize_date_range(date_range)
+    keyword_active = bool(keyword_tokens(keyword))
+
+    if senti_active:
+        allowed = SENTI_LABEL_TO_KEYS.get(str(sentiment_label), ())
+        reviews = [r for r in reviews if str(r.get("overall_sentiment", "neutral")) in allowed]
+    if date_bounds:
+        start, end = date_bounds
+        reviews = [r for r in reviews if start <= _as_iso_date(r.get("date")) <= end and _as_iso_date(r.get("date"))]
+    if keyword_active:
+        reviews = [r for r in reviews if match_keyword(str(r.get("content", "")), keyword)]
+
+    ids = {str(r.get("review_id")) for r in reviews}
+    aspects = [a for a in aspects if str(a.get("review_id")) in ids]
+    if topic_active:
+        topic_ids = {str(a.get("review_id")) for a in aspects if str(a.get("aspect")) == validated_topic}
+        reviews = [r for r in reviews if str(r.get("review_id")) in topic_ids]
+        aspects = [a for a in aspects if str(a.get("review_id")) in topic_ids]
+
+    out = dict(payload)
+    out["reviews"] = reviews
+    out["aspects"] = aspects
+    any_filter = senti_active or date_bounds is not None or keyword_active or topic_active
+    out["failed"] = [] if any_filter else list(payload.get("failed", []) or [])
+    return out
+
+
+def _period_stats(reviews: list[dict], mode: str) -> dict:
+    n = len(reviews)
+    pos = sum(1 for r in reviews if str(r.get("overall_sentiment")) == "positive")
+    neu = sum(1 for r in reviews if str(r.get("overall_sentiment")) == "neutral")
+    neg = sum(1 for r in reviews if str(r.get("overall_sentiment")) == "negative")
+    good = pos + neu if mode == "two" else pos
+    return {
+        "n": n,
+        "positive": pos,
+        "neutral": neu,
+        "negative": neg,
+        "good_count": good,
+        "good_rate": _pct(good, n),
+        "neg_rate": _pct(neg, n),
+    }
+
+
+def compare_periods(
+    payload: dict,
+    base_range: Any,
+    current_range: Any,
+    sentiment_mode: str | None = "three",
+) -> dict:
+    """两个时间段的口碑对比：好评率 / 负面率 / 主题负面增减 + 自动结论。
+
+    用于回答「版本更新前后（或两个时间段）口碑是变好还是变差」；空区间时返回 available=False。
+    """
+    mode = norm_sentiment_mode(sentiment_mode)
+    base_bounds = normalize_date_range(base_range)
+    cur_bounds = normalize_date_range(current_range)
+    empty_stats = _period_stats([], mode)
+    result: dict[str, Any] = {
+        "available": False,
+        "reason": "",
+        "base": {"start": "", "end": "", **empty_stats},
+        "current": {"start": "", "end": "", **empty_stats},
+        "delta_good_pp": 0.0,
+        "delta_neg_pp": 0.0,
+        "delta_negative": 0,
+        "verdict": "无法比较",
+        "verdict_text": "",
+        "themes": [],
+        "top_worsen": [],
+        "top_improve": [],
+    }
+    if not base_bounds or not cur_bounds:
+        result["reason"] = "请选择完整的当前期与基准期日期范围"
+        return result
+
+    reviews = payload.get("reviews", []) or []
+    aspects = payload.get("aspects", []) or []
+    base_revs = [
+        r for r in reviews
+        if _as_iso_date(r.get("date")) and base_bounds[0] <= _as_iso_date(r.get("date")) <= base_bounds[1]
+    ]
+    cur_revs = [
+        r for r in reviews
+        if _as_iso_date(r.get("date")) and cur_bounds[0] <= _as_iso_date(r.get("date")) <= cur_bounds[1]
+    ]
+    base_stats = _period_stats(base_revs, mode)
+    cur_stats = _period_stats(cur_revs, mode)
+    result["base"] = {"start": base_bounds[0], "end": base_bounds[1], **base_stats}
+    result["current"] = {"start": cur_bounds[0], "end": cur_bounds[1], **cur_stats}
+    if base_stats["n"] == 0 or cur_stats["n"] == 0:
+        result["reason"] = f"所选区间内没有评论数据（当前期 {cur_stats['n']} 条 / 基准期 {base_stats['n']} 条）"
+        return result
+
+    delta_good = round(cur_stats["good_rate"] - base_stats["good_rate"], 1)
+    delta_neg = round(cur_stats["neg_rate"] - base_stats["neg_rate"], 1)
+    delta_neg_n = cur_stats["negative"] - base_stats["negative"]
+    signal = round(delta_good - delta_neg, 1)
+    if abs(signal) < 1.0:
+        verdict = "基本持平"
+    elif signal > 0:
+        verdict = "改善"
+    else:
+        verdict = "走弱"
+
+    def theme_sets(rows: list[dict]) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+        ids = {str(r.get("review_id")) for r in rows}
+        mentions: dict[str, set[str]] = defaultdict(set)
+        negatives: dict[str, set[str]] = defaultdict(set)
+        for a in aspects:
+            rid = str(a.get("review_id", ""))
+            if rid not in ids:
+                continue
+            tag = str(a.get("aspect", "")).strip()
+            if not tag:
+                continue
+            mentions[tag].add(rid)
+            if str(a.get("sentiment", "")) == "negative":
+                negatives[tag].add(rid)
+        return mentions, negatives
+
+    base_mentions, base_negs = theme_sets(base_revs)
+    cur_mentions, cur_negs = theme_sets(cur_revs)
+    theme_rows: list[dict] = []
+    for topic in set(base_mentions) | set(cur_mentions):
+        bm, cm = len(base_mentions.get(topic, set())), len(cur_mentions.get(topic, set()))
+        bn, cn = len(base_negs.get(topic, set())), len(cur_negs.get(topic, set()))
+        theme_rows.append(
+            {
+                "topic": topic,
+                "base_mentions": bm,
+                "cur_mentions": cm,
+                "delta_mentions": cm - bm,
+                "base_negative": bn,
+                "cur_negative": cn,
+                "delta_negative": cn - bn,
+            }
+        )
+    theme_rows.sort(key=lambda x: (-x["delta_negative"], -x["cur_negative"], x["topic"]))
+    top_worsen = [r for r in theme_rows if r["delta_negative"] > 0][:3]
+    top_improve = sorted(
+        [r for r in theme_rows if r["delta_negative"] < 0],
+        key=lambda x: (x["delta_negative"], -x["cur_negative"], x["topic"]),
+    )[:3]
+
+    verdict_text = (
+        f"当前期 {cur_bounds[0]}~{cur_bounds[1]}（{cur_stats['n']} 条） vs 基准期 "
+        f"{base_bounds[0]}~{base_bounds[1]}（{base_stats['n']} 条）：好评率 "
+        f"{base_stats['good_rate']}% → {cur_stats['good_rate']}%（{delta_good:+.1f}pp），负面率 "
+        f"{base_stats['neg_rate']}% → {cur_stats['neg_rate']}%（{delta_neg:+.1f}pp），整体口碑{verdict}。"
+    )
+    if top_worsen:
+        verdict_text += " 负面增加最多：" + "、".join(f"{r['topic']}（{r['delta_negative']:+d}）" for r in top_worsen) + "。"
+    if top_improve:
+        verdict_text += " 负面减少最多：" + "、".join(f"{r['topic']}（{r['delta_negative']:+d}）" for r in top_improve) + "。"
+
+    result.update(
+        {
+            "available": True,
+            "reason": "",
+            "delta_good_pp": delta_good,
+            "delta_neg_pp": delta_neg,
+            "delta_negative": delta_neg_n,
+            "verdict": verdict,
+            "verdict_text": verdict_text,
+            "themes": theme_rows,
+            "top_worsen": top_worsen,
+            "top_improve": top_improve,
+        }
+    )
+    return result
 
 
 def theme_reviews(analysis: dict, topic: str) -> list[dict]:

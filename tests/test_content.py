@@ -7,7 +7,7 @@ import re
 import pandas as pd
 import pytest
 
-from analytics import analyze, load_demo_result
+from analytics import analyze, compare_periods, default_compare_ranges, load_demo_result
 from evaluation import (
     confusion_dataframe,
     evaluate,
@@ -240,6 +240,17 @@ def test_tasks_csv_contains_priority_and_status():
     assert len(df) == len(tasks)
     doing = df[df["问题主题"] == "台词"]
     assert not doing.empty and doing.iloc[0]["状态"] == "进行中"
+
+
+def test_markdown_report_includes_period_compare_only_when_available():
+    payload, analysis = _movie()
+    ranges = default_compare_ranges(payload)
+    cmp = compare_periods(payload, ranges["base"], ranges["current"])
+    md = build_markdown_report(analysis=analysis, payload=payload, period_compare=cmp)
+    assert "- **周期对比**：" in md
+    assert cmp["verdict_text"] in md
+    md_plain = build_markdown_report(analysis=analysis, payload=payload)
+    assert "周期对比" not in md_plain
 
 
 def test_markdown_report_contains_all_sections_and_appendix():

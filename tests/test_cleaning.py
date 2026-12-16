@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import pandas as pd
@@ -16,7 +17,9 @@ from cleaning import (
     mask_pii,
     normalize_text,
     read_csv_bytes,
+    read_excel_bytes,
     report_steps,
+    text_to_dataframe,
 )
 
 DEMO_MAPPING = {
@@ -103,6 +106,46 @@ def test_read_csv_bytes_supports_gb18030():
 def test_read_csv_bytes_rejects_empty_file():
     with pytest.raises(CleaningError):
         read_csv_bytes(b"")
+
+
+def test_read_excel_bytes_roundtrip_and_errors():
+    raw = pd.DataFrame({"评论内容": ["很好用", "物流太慢"], "评分": [5, 2], "评论ID": ["E01", "E02"]})
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        raw.to_excel(writer, index=False, sheet_name="评论")
+    df = read_excel_bytes(buf.getvalue())
+    assert list(df.columns) == ["评论内容", "评分", "评论ID"]
+    assert len(df) == 2 and str(df.iloc[0]["评论内容"]) == "很好用"
+    with pytest.raises(CleaningError):
+        read_excel_bytes(b"")
+    with pytest.raises(CleaningError):
+        read_excel_bytes(b"not-an-excel-file")
+
+
+def test_text_to_dataframe_splits_lines_and_rejects_empty():
+    df = text_to_dataframe("第一条评论\n\n  第二条评论  \r\n第三条评论")
+    assert list(df.columns) == ["评论ID", "评论内容"]
+    assert [r["评论内容"] for r in df.to_dict("records")] == ["第一条评论", "第二条评论", "第三条评论"]
+    assert list(df["评论ID"]) == ["P0001", "P0002", "P0003"]
+    with pytest.raises(CleaningError):
+        text_to_dataframe("   \n  ")
+    with pytest.raises(CleaningError):
+        text_to_dataframe("\n".join(f"评论{i}" for i in range(5001)))
+
+
+def test_app_paste_text_import_then_analyze():
+    app_path = Path(__file__).resolve().parents[1] / "app.py"
+    at = AppTest.from_file(str(app_path), default_timeout=90).run()
+    [r for r in at.radio if r.label == "页面导航"][0].set_value("数据与标签").run()
+    at.text_area[0].set_value("节奏紧凑，演员在线，推荐。\n剧情逻辑混乱，结尾太仓促了。\n画面很美，但节奏偏慢。").run()
+    [b for b in at.button if b.label == "导入粘贴文本并继续"][0].click().run()
+    assert len(at.exception) == 0
+    md = " ".join(m.value for m in at.markdown)
+    assert "当前数据：粘贴文本，共 3 行" in md
+    assert any("粘贴文本" in m.value for m in at.markdown if "数据来源" in m.value)
+    [b for b in at.button if b.label == "开始分析"][0].click().run()
+    assert len(at.exception) == 0
+    assert "有效评论数</span><span class=\"rl-kpi-value\">3<small>条</small>" in " ".join(m.value for m in at.markdown)
 
 
 @pytest.mark.parametrize("scenario", ["movie", "ecommerce", "app"])
